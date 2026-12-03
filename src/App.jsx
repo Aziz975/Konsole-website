@@ -84,6 +84,9 @@ const App = () => {
                     <Route path="/admin/login" element={<Navigate to="/admin" replace />} />
 
                     {/* PROTECTED ADMIN ROUTES */}
+
+
+
                     <Route >
                         <Route path="/admin/dashboard" element={<AdminBlog />} />
                         <Route path="/admin/changepassword" element={<ChangePassword />} />
