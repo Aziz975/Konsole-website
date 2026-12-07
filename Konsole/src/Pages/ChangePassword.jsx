@@ -1,7 +1,9 @@
 
 import { useState } from "react";
+import { API_BASE_URL } from "../lib/apiConfig";
 
 export default function ChangePassword() {
+  const [email, setEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -20,25 +22,19 @@ export default function ChangePassword() {
       return;
     }
 
-    const token = localStorage.getItem("adminToken");
-
-    if (!token) {
-      setError("Please log in again.");
-      return;
-    }
-
     setLoading(true);
 
     try {
       const response = await fetch(
-        "http://localhost:5000/api/admin/change-password",
+        `${API_BASE_URL}/auth/change-password`,
         {
           method: "POST",
+          credentials: "include",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
+            email,
             currentPassword,
             newPassword,
             confirmPassword,
@@ -70,6 +66,20 @@ export default function ChangePassword() {
       </h1>
 
       <form onSubmit={handleChangePassword} className="space-y-5">
+        <div>
+          <label className="mb-2 block text-sm font-semibold">
+            Admin Email
+          </label>
+          <input
+            type="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 px-4 py-3"
+          />
+        </div>
+
         <div>
           <label className="mb-2 block text-sm font-semibold">
             Current Password

@@ -1,13 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, ArrowUpRight, X } from "lucide-react";
+import { API_BASE_URL, API_ORIGIN } from "../../lib/apiConfig";
 
 /* =========================================================
    API HELPERS
 ========================================================= */
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000"
-).replace(/\/$/, "");
 
 const getArticleRows = (payload) => {
   if (Array.isArray(payload)) return payload;
@@ -124,7 +121,7 @@ const normalizeArticle = (row, fallback = {}) => {
 
   const imageUrl =
     imageValue && /^\/uploads\//i.test(imageValue)
-      ? `${API_BASE_URL}${imageValue}`
+      ? `${API_ORIGIN}${imageValue}`
       : imageValue;
 
   return {
@@ -171,7 +168,7 @@ const fetchArticleDetails = async (article, signal) => {
 
     try {
       const response = await fetch(
-        `${API_BASE_URL}/api/blogs/${encodedIdentifier}`,
+        `${API_BASE_URL}/blogs/${encodedIdentifier}`,
         {
           method: "GET",
           headers: { Accept: "application/json" },
@@ -651,7 +648,7 @@ const CircularJournal = () => {
         setLoading(true);
         setError("");
 
-        const response = await fetch(`${API_BASE_URL}/api/blogs`, {
+        const response = await fetch(`${API_BASE_URL}/blogs`, {
           method: "GET",
           headers: { Accept: "application/json" },
           signal: controller.signal,

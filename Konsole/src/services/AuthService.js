@@ -1,5 +1,7 @@
 
-const API_URL = "http://localhost:5000/api/auth";
+import { API_BASE_URL } from "../lib/apiConfig";
+
+const API_URL = `${API_BASE_URL}/auth`;
 
 async function apiRequest(endpoint, options = {}) {
     const response = await fetch(`${API_URL}${endpoint}`, {

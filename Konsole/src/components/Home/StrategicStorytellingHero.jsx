@@ -3,11 +3,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { useHiringPopup } from "../HiringForm/HiringPopup";
 import { Link } from "react-router-dom";
+import { API_ORIGIN } from "../../lib/apiConfig";
 
-// Backend API URL
-const API_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000"
-).replace(/\/+$/, "");
+const API_URL = API_ORIGIN;
 
 /**
  * One headline line, revealed letter by letter.

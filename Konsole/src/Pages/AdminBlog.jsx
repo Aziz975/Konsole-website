@@ -17,8 +17,9 @@ import {
 
 import { useNavigate } from "react-router-dom";
 import { authApi, blogApi } from "../lib/api";
+import { API_ORIGIN } from "../lib/apiConfig";
 
-const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_BASE = API_ORIGIN;
 
 // ================= DATE HELPERS =================
 

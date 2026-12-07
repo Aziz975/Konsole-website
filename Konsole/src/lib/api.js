@@ -1,4 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+import { API_BASE_URL } from "./apiConfig";
+
+const API_URL = API_BASE_URL;
 
 async function request(path, { method = "GET", body } = {}) {
   let res;
@@ -69,18 +71,16 @@ export const blogApi = {
 };
 
 
-const HERO_API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
 export const heroApi = {
   get: async () => {
-    const res = await fetch(`${HERO_API_BASE}/api/strategic-hero`);
+    const res = await fetch(`${API_BASE_URL}/hero`);
     const json = await res.json();
     if (!res.ok) throw new Error(json.message || "Failed to load hero content");
     return json; // { success, data }
   },
 
   update: async (payload) => {
-    const res = await fetch(`${HERO_API_BASE}/api/strategic-hero`, {
+    const res = await fetch(`${API_BASE_URL}/hero`, {
       method: "PUT",
       credentials: "include",
       headers: { "Content-Type": "application/json" },

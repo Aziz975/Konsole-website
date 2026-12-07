@@ -34,4 +34,21 @@ CREATE TABLE IF NOT EXISTS blogs (
   CONSTRAINT fk_blogs_author FOREIGN KEY (author_id) REFERENCES admins (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS hero_sections (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title_line_1 VARCHAR(255) NOT NULL DEFAULT 'Every Brand',
+  title_line_2 VARCHAR(255) NOT NULL DEFAULT 'Needs a Sherpa',
+  title_line_3 VARCHAR(255) NOT NULL DEFAULT 'And We Are The One',
+  title_line_4 VARCHAR(255) NOT NULL DEFAULT 'Konsole Group',
+  description TEXT NULL,
+  image VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO hero_sections (title_line_1, title_line_2, title_line_3, title_line_4)
+SELECT 'Every Brand', 'Needs a Sherpa', 'And We Are The One', 'Konsole Group'
+WHERE NOT EXISTS (SELECT 1 FROM hero_sections);
+
 

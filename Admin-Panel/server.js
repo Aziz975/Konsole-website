@@ -42,7 +42,7 @@ const start = async () => {
     process.exit(1);
   }
 
-  const server = app.listen(env.port, () => {
+  const server = app.listen(env.port, '127.0.0.1', () => {
     console.log(`API running on http://localhost:${env.port}`);
   });
 

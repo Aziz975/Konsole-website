@@ -1,9 +1,8 @@
 
 import React, { useEffect, useState } from "react";
+import { API_ORIGIN } from "../lib/apiConfig";
 
-const API_URL = (
-  import.meta.env.VITE_API_URL || "http://localhost:5000"
-).replace(/\/+$/, "");
+const API_URL = API_ORIGIN;
 
 const getImageUrl = (image) => {
   if (!image) return "";
