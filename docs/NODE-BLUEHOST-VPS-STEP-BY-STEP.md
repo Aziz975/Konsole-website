@@ -1,4 +1,6 @@
-# Konsole: Bluehost VPS deployment (step by step)
+# Konsole: Node.js backend on a Bluehost VPS (old setup)
+
+> The current setup is the PHP backend on cPanel: see the main [README](../README.md). Use this only if you run the Node.js backend (`Admin-Panel/`) on a VPS.
 
 This guide takes you from the code in this folder to a working live site. Follow the steps in order.
 
@@ -302,7 +304,7 @@ pm2 stop konsole-api
 | PUT | `/api/hero` | admin |
 | GET | `/uploads/...` and `/api/uploads/...` | public (images) |
 
-More backend detail: [Admin-Panel/README.md](Admin-Panel/README.md). If the VPS has no cPanel, see [Plain VPS without cPanel](#plain-vps-without-cpanel) below.
+More backend detail: [Admin-Panel/README.md](../Admin-Panel/README.md). If the VPS has no cPanel, see [Plain VPS without cPanel](#plain-vps-without-cpanel) below.
 
 ## Notes for the developer
 

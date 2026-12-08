@@ -1,56 +1,227 @@
-# Konsole deployment
+# Konsole Group Website: Developer Guide
 
-> **Recommended: PHP backend on the same cPanel as the website. No VPS or Node.js needed.**
-> Follow **[php-backend/README.md](php-backend/README.md)**.
->
-> The rest of this file and [DEPLOY-BLUEHOST-VPS.md](DEPLOY-BLUEHOST-VPS.md) describe the older Node.js backend (`Admin-Panel/`) on a VPS. If you use it, set `VITE_API_URL=https://api.konsolegroup.com` in `Konsole/.env.production` before building.
+Website: **https://www.konsolegroup.com**. This guide covers how the project is built, how to run it locally, and how to deploy it to cPanel step by step.
 
-The frontend is a Vite/React static site for cPanel. The Express/MySQL API runs separately on the Blurhost VPS at `https://api.konsolegroup.com`.
+---
 
-## 1. Configure DNS and HTTPS
+## 1. How it works
 
-- Point `api.konsolegroup.com` to the VPS public IPv4 address.
-- Point `www.konsolegroup.com` to the cPanel website using the DNS values provided by cPanel.
-- Enable HTTPS for both hostnames. Redirect `konsolegroup.com` to `www.konsolegroup.com` if the root domain is also used.
+Everything runs on **one cPanel shared hosting account**. No VPS and no Node.js are needed on the server.
 
-## 2. Deploy the API and database to the VPS
+```
+https://www.konsolegroup.com            → React website + admin panel (/admin)
+https://www.konsolegroup.com/api/...     → PHP API (blogs, hero section, admin login)
+https://www.konsolegroup.com/uploads/... → uploaded images
+                                           MySQL database (same cPanel)
+```
 
-Use Ubuntu/Debian with Node.js 20 or newer, MySQL, and Nginx. Keep MySQL bound to localhost; do not expose port 3306 publicly.
+On the server, `public_html` looks like this:
 
-1. Copy `Admin-Panel` to a persistent location on the VPS, such as `/opt/konsole-api`. Do not copy `node_modules` or a local `.env`.
-2. Create a MySQL database and a dedicated user with access only to that database. The user must be allowed to create tables; `npm run db:init` creates the database if permissions allow it.
-3. In `Admin-Panel`, copy `.env.example` to `.env` and set the real database credentials, a unique admin email/password, and a random `JWT_SECRET` of at least 32 characters. Keep `.env` private and out of version control. Set:
+```
+public_html/
+├── index.html, assets/, images/ …   ← built React site   (from Konsole/dist)
+├── .htaccess                        ← React routing       (from Konsole/dist)
+├── api/                             ← PHP API             (from php-backend/api)
+│   ├── .htaccess                    ← sends /api/* to index.php
+│   ├── index.php
+│   ├── config.php                   ← created on the server, never in Git
+│   └── lib/
+└── uploads/                         ← images              (from php-backend/uploads)
+    ├── .htaccess                    ← blocks scripts in this folder
+    ├── blogs/
+    └── hero/
+```
 
-   ```dotenv
-   NODE_ENV=production
-   PORT=5000
-   CLIENT_ORIGIN=https://www.konsolegroup.com
-   COOKIE_SAMESITE=lax
-   ```
+## 2. What's in this repo
 
-4. Install and initialize:
+| Folder | What it is | Used? |
+|---|---|---|
+| `Konsole/` | React 19 + Vite frontend (public site + admin panel) | ✅ Yes |
+| `php-backend/` | PHP + MySQL API for cPanel | ✅ Yes (current backend) |
+| `Admin-Panel/` | Old Node.js/Express API, needs a VPS | ❌ Not used, kept for reference |
+| `docs/` | Deployment guides for the old Node.js setup | ❌ Only for the Node setup |
 
-   ```sh
-   npm ci
-   npm run db:init
-   npm run seed
-   ```
+## 3. What you need
 
-5. Run the API under a process manager such as systemd or PM2, bound to port 5000 on localhost. Configure Nginx for `api.konsolegroup.com` to reverse-proxy to `http://127.0.0.1:5000`, preserving the `Host` and forwarding `X-Forwarded-For` and `X-Forwarded-Proto`. Issue a TLS certificate for the API hostname.
+- **cPanel access** for konsolegroup.com (File Manager, MySQL Databases, phpMyAdmin).
+- **Node.js 20+** on your own computer, only for building the frontend.
+- **PHP 7.4+ on cPanel** (8.1+ recommended). Check it in cPanel > *Select PHP Version* or *MultiPHP Manager*. The extensions `pdo_mysql`, `fileinfo` and `mbstring` are on by default.
 
-   The API health check is `https://api.konsolegroup.com/api/health`.
+---
 
-The API stores uploaded images in `Admin-Panel/uploads`. Keep this directory persistent and writable by the API process when updating the backend; it is intentionally excluded from Git.
+## 4. First deployment (step by step)
 
-## 3. Build and upload the frontend to cPanel
+### Step 1: Create the database
 
-From the `Konsole` directory, build the production bundle:
+cPanel > **MySQL Databases**:
 
-```sh
+1. **Create New Database**, e.g. `konsole` (cPanel turns it into `cpuser_konsole`).
+2. **Add New User** with a strong password (e.g. `cpuser_konsoleuser`).
+3. **Add User To Database** > select both > tick **ALL PRIVILEGES** > *Make Changes*.
+
+Write down the full database name, username and password.
+
+### Step 2: Upload the PHP API
+
+In cPanel **File Manager**, first turn on *Settings > Show Hidden Files (dotfiles)*. The `.htaccess` files are hidden and the API won't work without them.
+
+Upload into `public_html`:
+
+| From the repo | To the server |
+|---|---|
+| `php-backend/api/` (whole folder) | `public_html/api/` |
+| `php-backend/uploads/` (whole folder) | `public_html/uploads/` |
+
+Tip: zip the folder on your computer, upload the zip, then use *Extract* in File Manager.
+
+Do **not** upload `php-backend/dev-router.php` (local development only).
+
+### Step 3: Create the settings file
+
+In `public_html/api/`, copy `config.example.php` and name the copy **`config.php`**. Edit it:
+
+```php
+'db_host' => 'localhost',
+'db_name' => 'cpuser_konsole',          // from Step 1
+'db_user' => 'cpuser_konsoleuser',      // from Step 1
+'db_pass' => 'the-database-password',   // from Step 1
+'jwt_secret' => '...64+ random characters...',
+'setup_key' => '...another random value...',
+'debug' => false,
+```
+
+To make random values, run this in cPanel > **Terminal**, once for each value:
+
+```bash
+php -r "echo bin2hex(random_bytes(48));"
+```
+
+Never commit `config.php` to Git or share it.
+
+### Step 4: Create the tables and the admin account
+
+1. Open **https://www.konsolegroup.com/api/setup** in the browser.
+2. It creates the database tables automatically.
+3. Enter the **setup key** (from `config.php`), the admin **name**, **email** and **password** (8–72 characters), then click **Create admin**.
+4. In `config.php`, set `'setup_key' => ''` to switch the setup page off.
+
+Check: **https://www.konsolegroup.com/api/health** → `{"status":"ok","database":"connected"}`
+
+> **Existing content (optional):** to keep blog posts or hero content from an old database, export the `admins`, `blogs` and `hero_sections` tables in the old phpMyAdmin and import them into the new database **before** Step 4. Old admin passwords keep working. Copy the old image files into `public_html/uploads/blogs/` and `public_html/uploads/hero/`.
+
+### Step 5: Build the frontend
+
+On your computer:
+
+```bash
+cd Konsole
 npm ci
 npm run build
 ```
 
-`Konsole/.env.production` sets the public API origin to `https://api.konsolegroup.com`. This is a public URL, not a secret. Upload the **contents** of `Konsole/dist` to the cPanel document root for `www.konsolegroup.com` (usually `public_html`). Include the `.htaccess` file; it routes React Router paths such as `/admin` to `index.html`.
+Leave `Konsole/.env.production` as it is (`VITE_API_URL=` empty). The site then calls `/api` on its own domain, so www and non-www both work.
 
-After deployment, verify the home page and a nested route, then open `/api/health` on the API hostname. Test blog loading, admin login, image uploads, and hero editing. The admin credentials are the values configured in the VPS `.env`; do not share them in chat.
+### Step 6: Upload the frontend
+
+1. Upload the **contents** of `Konsole/dist/` into `public_html`: `index.html`, `assets/`, `.htaccess` and the rest. Don't upload the `dist` folder itself.
+2. Overwrite the old files when asked.
+3. **Don't delete** `public_html/api/` or `public_html/uploads/`.
+
+### Step 7: Test everything
+
+- [ ] https://www.konsolegroup.com/api/health shows `"database":"connected"`
+- [ ] The home page shows the hero section (text and image)
+- [ ] The blog page lists published posts, and a post opens
+- [ ] https://www.konsolegroup.com/admin: sign in with the admin from Step 4
+- [ ] Create a post with a cover image, edit it, publish it, delete it
+- [ ] Edit the hero text and image
+- [ ] Change the password (you're signed out; sign in with the new one)
+- [ ] Refresh the browser on `/admin` and on a blog post URL (no 404)
+
+✅ Done.
+
+---
+
+## 5. Updating the live site later
+
+| You changed… | Do this |
+|---|---|
+| Frontend (`Konsole/`) | `npm run build`, then upload the contents of `Konsole/dist/` to `public_html` (Step 6) |
+| PHP API (`php-backend/api/`) | Upload only the changed files into `public_html/api/`. **Never overwrite `config.php`.** |
+| Database tables (`api/lib/setup.php`) | Upload, then temporarily set a `setup_key` and open `/api/setup` once: it adds missing tables and columns safely |
+
+Never upload over `public_html/uploads/`: it holds images added through the admin panel.
+
+---
+
+## 6. Running it on your computer
+
+You need PHP 7.4+ and MySQL locally.
+
+**API** (terminal 1):
+
+```bash
+cd php-backend
+cp api/config.example.php api/config.php
+# edit api/config.php: local database details,
+#   'allowed_origins' => ['http://localhost:5173'], 'debug' => true
+php -S localhost:5000 dev-router.php
+# open http://localhost:5000/api/setup once to create the tables and an admin
+```
+
+**Frontend** (terminal 2):
+
+```bash
+cd Konsole
+npm ci
+npm run dev        # http://localhost:5173, uses the API at http://localhost:5000
+```
+
+---
+
+## 7. API reference
+
+| Method | Path | Access |
+|---|---|---|
+| GET | `/api/health` | public |
+| GET/POST | `/api/setup` | one-time setup (needs `setup_key`) |
+| POST | `/api/auth/login` · `/api/auth/logout` | public |
+| GET | `/api/auth/me` · `/api/auth/profile` | admin |
+| POST | `/api/auth/change-password` | email + current password |
+| GET | `/api/blogs?page=&limit=&search=&category=` | public (published posts) |
+| GET | `/api/blogs/:slug` | public |
+| GET / POST | `/api/admin/blogs` | admin |
+| POST | `/api/admin/blogs/upload` (multipart field `image`) | admin |
+| GET / PUT / DELETE | `/api/admin/blogs/:id` | admin |
+| GET | `/api/hero` | public |
+| PUT | `/api/hero` (multipart: `title_line_1..4`, `description`, `image`) | admin |
+
+Admin login uses an HttpOnly cookie (`credentials: "include"` in fetch). A bearer token is also returned. Images: PNG, JPG or WebP, up to 5 MB.
+
+More detail on the backend: [php-backend/README.md](php-backend/README.md).
+
+---
+
+## 8. Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `/api/health` shows the React page or a 404 | `public_html/api/.htaccess` is missing (it's a hidden file). Re-upload it. |
+| `"Server not configured"` | `public_html/api/config.php` doesn't exist (Step 3). |
+| `"database":"not connected"` | Check the database name, user and password in `config.php`, and that the user was added to the database with ALL PRIVILEGES. Set `'debug' => true` briefly to see the exact error. |
+| 500 error | cPanel > **Errors**, or the `error_log` file in `public_html/api/`. Check the PHP version (7.4+). |
+| Image upload fails | `public_html/uploads/blogs` and `uploads/hero` must exist with permissions 755. PNG/JPG/WebP only, max 5 MB. |
+| Signed in, but sent back to the login page | Use https. Don't switch between `konsolegroup.com` and `www.konsolegroup.com` while logged in. |
+| `/admin` or a blog link shows 404 after refresh | The React `.htaccess` is missing from `public_html` (it comes from `Konsole/dist`). |
+| Old content not showing | Data wasn't imported (see Step 4), or images weren't copied into `public_html/uploads/`. |
+| "Too many sign-in attempts" | 10 wrong passwords from one IP address within 15 minutes. Wait 15 minutes. |
+
+---
+
+## 9. Security checklist
+
+- [ ] `config.php` exists only on the server (it's in `.gitignore`)
+- [ ] `setup_key` is emptied after the admin is created
+- [ ] `debug` is `false` on the live site
+- [ ] The site uses https (cPanel > SSL/TLS Status > AutoSSL)
+- [ ] `Admin-Panel/insert-admin.js` contains a hard-coded MySQL password: delete the file and change that password anywhere it is used
