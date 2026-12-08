@@ -1,6 +1,9 @@
 # Konsole deployment
 
-> **Step-by-step guide for the Bluehost VPS (with or without cPanel/WHM): [DEPLOY-BLUEHOST-VPS.md](DEPLOY-BLUEHOST-VPS.md).**
+> **Recommended: PHP backend on the same cPanel as the website. No VPS or Node.js needed.**
+> Follow **[php-backend/README.md](php-backend/README.md)**.
+>
+> The rest of this file and [DEPLOY-BLUEHOST-VPS.md](DEPLOY-BLUEHOST-VPS.md) describe the older Node.js backend (`Admin-Panel/`) on a VPS. If you use it, set `VITE_API_URL=https://api.konsolegroup.com` in `Konsole/.env.production` before building.
 
 The frontend is a Vite/React static site for cPanel. The Express/MySQL API runs separately on the Blurhost VPS at `https://api.konsolegroup.com`.
 

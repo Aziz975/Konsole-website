@@ -1,0 +1,8 @@
+# Real settings and passwords: never commit
+api/config.php
+
+# Uploaded images live on the server only
+uploads/**
+!uploads/.htaccess
+!uploads/*/
+!uploads/*/.gitkeep
