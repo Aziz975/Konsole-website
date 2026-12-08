@@ -87,6 +87,12 @@ function install_schema(): array
         $log[] = 'Added default hero content';
     }
 
+    // Starter blog posts on a fresh install (only when there are no posts at all).
+    if (!(int) $pdo->query('SELECT COUNT(*) FROM blogs')->fetchColumn()) {
+        $n = insert_seed_blogs();
+        if ($n) $log[] = "Added $n starter blog posts";
+    }
+
     $pdo->exec("CREATE TABLE IF NOT EXISTS rate_limits (
       k VARCHAR(120) NOT NULL,
       hits INT UNSIGNED NOT NULL DEFAULT 0,

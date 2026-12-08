@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { Search, ArrowUpRight, X } from "lucide-react";
+import { applySeo, SITE_URL, SITE_NAME } from "../../seo/seo";
 import { API_BASE_URL, API_ORIGIN } from "../../lib/apiConfig";
 
 /* =========================================================
@@ -128,6 +130,8 @@ const normalizeArticle = (row, fallback = {}) => {
     ...fallback,
     id: row?.id ?? row?._id ?? row?.slug ?? fallback.id,
     slug: row?.slug ?? fallback.slug ?? "",
+    publishedAt: row?.published_at ?? row?.created_at ?? fallback.publishedAt ?? "",
+    updatedAt: row?.updated_at ?? fallback.updatedAt ?? "",
     category: String(
       row?.category ??
         row?.category_name ??
@@ -451,6 +455,47 @@ const FeaturedArticle = ({ article, onRead }) => {
    ARTICLE DETAIL MODAL
 ========================================================= */
 
+/* =========================================================
+   INLINE LINKS IN ARTICLE TEXT: [text](/path) or [text](https://...)
+========================================================= */
+
+// **bold** text
+const renderBold = (text, keyBase) =>
+  text.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    /^\*\*[^*]+\*\*$/.test(part) ? (
+      <strong key={`${keyBase}-b${i}`} className="font-semibold text-white">
+        {part.slice(2, -2)}
+      </strong>
+    ) : (
+      part
+    )
+  );
+
+const renderInline = (text) => {
+  const parts = [];
+  const re = /\[([^\]]+)\]\(((?:\/|https?:\/\/)[^)\s]+)\)/g;
+  let last = 0;
+  let match;
+  while ((match = re.exec(text))) {
+    if (match.index > last) parts.push(...renderBold(text.slice(last, match.index), last));
+    const [, label, href] = match;
+    parts.push(
+      href.startsWith("/") ? (
+        <Link key={match.index} to={href} className="text-[#ffd21c] underline underline-offset-2 hover:text-white">
+          {label}
+        </Link>
+      ) : (
+        <a key={match.index} href={href} target="_blank" rel="noopener noreferrer" className="text-[#ffd21c] underline underline-offset-2 hover:text-white">
+          {label}
+        </a>
+      )
+    );
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(...renderBold(text.slice(last), last));
+  return parts;
+};
+
 const ArticleModal = ({
   article,
   onClose,
@@ -495,7 +540,7 @@ const ArticleModal = ({
       >
         <div className="relative shrink-0 border-b border-white/10 bg-[#12181a] px-4 py-3 pr-16 sm:px-7">
           <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#ffd21c]">
-            Circulogy Journal
+            Konsole Journal
           </span>
 
           <button
@@ -540,12 +585,12 @@ const ArticleModal = ({
               )}
             </div>
 
-            <h2
+            <h1
               id="article-modal-title"
               className="mt-5 break-words text-[32px] font-bold leading-[1.05] tracking-[-0.05em] text-white sm:text-[44px]"
             >
               {article.title}
-            </h2>
+            </h1>
 
             {description && (
               <p className="mt-5 whitespace-pre-line break-words text-[16px] font-semibold leading-[1.8] text-[#f1f3f3] sm:text-[17px]">
@@ -570,14 +615,31 @@ const ArticleModal = ({
 
             {!loading && fullContent ? (
               <div className="article-full-content mt-6 break-words text-[15px] leading-[1.9] text-[#b8babb] sm:text-[16px]">
-                {fullContent.split(/\n{2,}/).map((paragraph, index) => (
-                  <p
-                    key={index}
-                    className="mb-5 whitespace-pre-line last:mb-0"
-                  >
-                    {paragraph}
-                  </p>
-                ))}
+                {fullContent.split(/\n{2,}/).map((block, index) => {
+                  // "## Heading" and "- item" lines give articles real headings and lists.
+                  if (/^##\s+/.test(block)) {
+                    return (
+                      <h2 key={index} className="mb-4 mt-9 text-[22px] font-bold leading-[1.2] tracking-[-0.02em] text-white sm:text-[26px]">
+                        {block.replace(/^##\s+/, "")}
+                      </h2>
+                    );
+                  }
+                  const lines = block.split("\n");
+                  if (lines.every((line) => /^[-*]\s+/.test(line))) {
+                    return (
+                      <ul key={index} className="mb-5 list-disc space-y-2 pl-6">
+                        {lines.map((line, i) => (
+                          <li key={i}>{renderInline(line.replace(/^[-*]\s+/, ""))}</li>
+                        ))}
+                      </ul>
+                    );
+                  }
+                  return (
+                    <p key={index} className="mb-5 whitespace-pre-line last:mb-0">
+                      {renderInline(block)}
+                    </p>
+                  );
+                })}
               </div>
             ) : (
               !loading &&
@@ -618,13 +680,6 @@ const ArticleModal = ({
 ========================================================= */
 
 const CircularJournal = () => {
-  const categories = [
-    "All",
-    "Startup Mentoring",
-    "Founder Growth",
-    "Strategy & Scale",
-    "Digital India",
-  ];
 
   const [articles, setArticles] = useState([]);
   const [featuredId, setFeaturedId] = useState(null);
@@ -637,6 +692,18 @@ const CircularJournal = () => {
   const [error, setError] = useState("");
 
   const articleRequestRef = useRef(null);
+
+  const { slug: routeSlug } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  // Category filters come from the published posts.
+  const categories = [
+    "All",
+    ...Array.from(
+      new Set(articles.map((a) => String(a.category || "").trim()).filter(Boolean))
+    ),
+  ];
 
   /* Fetch the articles list */
 
@@ -739,7 +806,17 @@ const CircularJournal = () => {
 
   /* Open the complete article from either side */
 
-  const handleReadArticle = async (article) => {
+  // Clicking "read" changes the URL; the effect above then loads the post.
+  const handleReadArticle = (article) => {
+    if (!article) return;
+    if (article.slug) {
+      navigate(`/blogs/${encodeURIComponent(article.slug)}`, { state: { article } });
+    } else {
+      loadArticle(article);
+    }
+  };
+
+  const loadArticle = async (article) => {
     if (!article) return;
 
     articleRequestRef.current?.abort();
@@ -787,12 +864,76 @@ const CircularJournal = () => {
   };
 
   const closeArticleModal = () => {
+    if (routeSlug) {
+      navigate("/blogs");
+      return; // the URL effect finishes closing
+    }
     articleRequestRef.current?.abort();
     articleRequestRef.current = null;
     setSelectedArticle(null);
     setArticleLoading(false);
     setArticleError("");
   };
+
+  /* Each post has its own URL (/blogs/:slug): open it when the URL names a post */
+
+  useEffect(() => {
+    if (!routeSlug) {
+      if (selectedArticle) closeArticleModal();
+      return;
+    }
+    if (selectedArticle && selectedArticle.slug === routeSlug) return;
+    const preview =
+      location.state?.article ||
+      articles.find((a) => a.slug === routeSlug) ||
+      { slug: routeSlug, id: null };
+    loadArticle(preview);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeSlug]);
+
+  /* Title, description, canonical and Article structured data for the open post */
+
+  useEffect(() => {
+    if (!routeSlug || !selectedArticle || selectedArticle.slug !== routeSlug || articleLoading) return;
+    const a = selectedArticle;
+    const text = String(a.description || a.content || "").replace(/\s+/g, " ").trim();
+    const description = text.length > 160 ? `${text.slice(0, 157).trimEnd()}...` : text;
+    const found = Boolean(a.title && (a.content || a.description));
+    const image = a.image ? (/^https?:/i.test(a.image) ? a.image : `${SITE_URL}${a.image}`) : undefined;
+    const url = `${SITE_URL}/blogs/${a.slug}`;
+
+    applySeo({
+      title: found ? `${a.title} | ${SITE_NAME}` : `Article not found | ${SITE_NAME}`,
+      description,
+      path: `/blogs/${a.slug}`,
+      image,
+      type: "article",
+      noindex: !found,
+      jsonLd: found
+        ? {
+            "@context": "https://schema.org",
+            "@type": "BlogPosting",
+            headline: a.title,
+            description,
+            ...(image ? { image: [image] } : {}),
+            ...(a.publishedAt ? { datePublished: a.publishedAt } : {}),
+            ...(a.updatedAt ? { dateModified: a.updatedAt } : {}),
+            author:
+              a.author && !/konsole/i.test(a.author)
+                ? { "@type": "Person", name: a.author }
+                : { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+            publisher: {
+              "@type": "Organization",
+              name: SITE_NAME,
+              logo: { "@type": "ImageObject", url: `${SITE_URL}/images/logo.png` },
+            },
+            mainEntityOfPage: { "@type": "WebPage", "@id": url },
+            articleSection: a.category || undefined,
+            inLanguage: "en-IN",
+          }
+        : null,
+    });
+  }, [routeSlug, selectedArticle, articleLoading]);
 
   const handleCategoryChange = (category) => {
     setActiveCategory(category);
@@ -815,12 +956,12 @@ const CircularJournal = () => {
                 </div>
               </Reveal>
 
-              <h1 className="max-w-[950px] text-[clamp(42px,5vw,76px)] font-bold leading-[0.98] tracking-[-0.055em] text-white sm:text-[50px] md:text-[58px] lg:text-[54px] xl:text-[58px]">
+              <h2 className="max-w-[950px] text-[clamp(42px,5vw,76px)] font-bold leading-[0.98] tracking-[-0.055em] text-white sm:text-[50px] md:text-[58px] lg:text-[54px] xl:text-[58px]">
                 <LetterReveal
                   text="Stories, strategy and signals from the PR frontline."
                   delay={100}
                 />
-              </h1>
+              </h2>
 
               <Reveal delay={350} duration={800}>
                 <p className="mt-3 max-w-[1000px] text-[18px] font-medium leading-[1.25] tracking-[-0.025em] text-[#f1f3f3] sm:text-[21px] md:text-[23px] lg:text-[21px] xl:text-[23px]">

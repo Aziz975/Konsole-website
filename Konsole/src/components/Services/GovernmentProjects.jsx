@@ -165,7 +165,7 @@ export default function GovernmentProjects() {
 </motion.div>
 
               {/* Heading */}
-              <motion.h2
+              <motion.h1
                 variants={fadeUp}
                 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl"
               >
@@ -174,7 +174,7 @@ export default function GovernmentProjects() {
                 <span className="text-amber-500 underline decoration-red-500 decoration-wavy">
                   Public
                 </span>
-              </motion.h2>
+              </motion.h1>
 
               {/* Paragraph */}
               <motion.p

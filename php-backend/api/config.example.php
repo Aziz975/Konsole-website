@@ -18,6 +18,9 @@ return [
     // Pick any long random value; remove it (set to '') after setup.
     'setup_key' => 'replace-with-a-random-setup-key',
 
+    // Public address of the website (used in /sitemap.xml).
+    'site_url' => 'https://www.konsolegroup.com',
+
     'session_hours' => 24,
     'cookie_name' => 'circulogy_admin_token',
     'cookie_samesite' => 'Lax',

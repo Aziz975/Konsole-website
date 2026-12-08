@@ -6,7 +6,9 @@ require __DIR__ . '/lib/core.php';
 require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/blogs.php';
 require __DIR__ . '/lib/hero.php';
+require __DIR__ . '/lib/seed_blogs.php';
 require __DIR__ . '/lib/setup.php';
+require __DIR__ . '/lib/sitemap.php';
 
 // Never print PHP warnings into JSON responses; they go to the error log instead.
 ini_set('display_errors', '0');
@@ -17,6 +19,9 @@ try {
     handle_cors();
 
     $method = request_method();
+
+    // /sitemap.xml is rewritten to this file by public_html/.htaccess
+    if (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) === '/sitemap.xml') sitemap_xml();
     // Path after /api, e.g. "/blogs/my-post". Works whether the site is at the domain root or not.
     $uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
     $pos = strpos($uri, '/api');

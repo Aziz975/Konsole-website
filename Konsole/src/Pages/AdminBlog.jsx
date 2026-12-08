@@ -422,7 +422,7 @@ export default function AdminBlog() {
               </h2>
 
               <p className="mt-2 text-sm leading-6 text-[#98a4a6]">
-                View and manage your Circulogy journal Blogs.
+                View and manage your Konsole Journal blog posts.
               </p>
             </div>
 

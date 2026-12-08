@@ -1,0 +1,8 @@
+# https://www.konsolegroup.com/robots.txt
+User-agent: *
+Allow: /
+Disallow: /admin
+# /api must stay crawlable: Google loads blog content from it when rendering pages.
+Disallow: /api/setup
+
+Sitemap: https://www.konsolegroup.com/sitemap.xml

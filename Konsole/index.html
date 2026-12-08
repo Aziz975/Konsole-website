@@ -1,59 +1,102 @@
-
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
   <head>
     <meta charset="UTF-8" />
-
-    <!-- Responsive design -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- Primary SEO -->
-    <title>Digital Marketing Agency | Konsole Group</title>
+    <!-- Defaults for the home page. Each page updates these when it loads (src/seo/seo.js). -->
+    <title>Konsole Group | PR, Digital Marketing &amp; Reputation Management Agency in Raipur</title>
     <meta
       name="description"
-      content="Discover Konsole. [Write a clear description of what your website offers and who it helps.]"
+      content="Konsole Group is a full-service PR, digital marketing and reputation management agency in Raipur, Chhattisgarh. Meme marketing, influencer campaigns, video production and digital PR since 2008."
     />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://www.konsolegroup.com/" />
 
-    <!-- Indexing -->
-    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/svg+xml" href="/images/favicon.svg" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+    <meta name="theme-color" content="#0b0f10" />
 
-    <!-- Canonical URL: replace with your real domain -->
-    <link rel="canonical" href="https://www.konsolegroup.com//" />
-
-    <!-- Favicon -->
-    <link rel="icon" type="image/png" href="/logo.png" />
-
-    <!-- Theme color -->
-    <meta name="theme-color" content="#ffffff" />
-
-    <!-- Open Graph: Facebook, LinkedIn, etc. -->
+    <!-- Social previews (Facebook, LinkedIn, WhatsApp, X) -->
+    <meta property="og:site_name" content="Konsole Group" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Konsole | [Your Main Service]" />
+    <meta property="og:url" content="https://www.konsolegroup.com/" />
+    <meta property="og:title" content="Konsole Group | PR, Digital Marketing &amp; Reputation Management Agency in Raipur" />
     <meta
       property="og:description"
-      content="[A short description of your website.]"
+      content="Full-service PR, digital marketing and reputation management agency in Raipur, Chhattisgarh. Helping brands, leaders and institutions since 2008."
     />
-    <meta property="og:url" content="https://www.konsolegroup.com/" />
-    <meta
-      property="og:image"
-      content="https://www.yourdomain.com/og-image.jpg"
-    />
-
-    <!-- Twitter / X -->
+    <meta property="og:image" content="https://www.konsolegroup.com/images/Konsole-Visiting-Card.png" />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="1009" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Konsole | [Your Main Service]" />
+    <meta name="twitter:title" content="Konsole Group | PR, Digital Marketing &amp; Reputation Management Agency in Raipur" />
     <meta
       name="twitter:description"
-      content="[A short description of your website.]"
+      content="Full-service PR, digital marketing and reputation management agency in Raipur, Chhattisgarh."
     />
-    <meta
-      name="twitter:image"
-      content="https://www.yourdomain.com/og-image.jpg"
-    />
+    <meta name="twitter:image" content="https://www.konsolegroup.com/images/Konsole-Visiting-Card.png" />
 
+    <!-- Business details for Google (Knowledge Panel, local search, Maps) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": ["Organization", "ProfessionalService"],
+            "@id": "https://www.konsolegroup.com/#organization",
+            "name": "Konsole Group",
+            "url": "https://www.konsolegroup.com/",
+            "logo": "https://www.konsolegroup.com/images/logo.png",
+            "image": "https://www.konsolegroup.com/images/Konsole-Visiting-Card.png",
+            "description": "Full-service PR, digital marketing and reputation management agency in Raipur, Chhattisgarh, serving brands, leaders and institutions since 2008.",
+            "foundingDate": "2008",
+            "email": "info@konsolegroup.com",
+            "telephone": "+91-99933-33902",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Office no. CCPR 305, 3rd Floor, Ambuja City Centre Mall, Vidhan Sabha Road",
+              "addressLocality": "Raipur",
+              "addressRegion": "Chhattisgarh",
+              "addressCountry": "IN"
+            },
+            "areaServed": ["IN", "Chhattisgarh", "Central India"],
+            "knowsAbout": [
+              "Digital PR",
+              "Meme marketing",
+              "Moment marketing",
+              "Influencer marketing",
+              "Online reputation management",
+              "Content creation",
+              "Video production",
+              "Political campaign management",
+              "Government communication",
+              "Bulk SMS and mobile marketing"
+            ],
+            "sameAs": [
+              "https://www.linkedin.com/company/konsole-group/",
+              "https://www.instagram.com/konsolegroup"
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://www.konsolegroup.com/#website",
+            "url": "https://www.konsolegroup.com/",
+            "name": "Konsole Group",
+            "publisher": { "@id": "https://www.konsolegroup.com/#organization" },
+            "inLanguage": "en-IN"
+          }
+        ]
+      }
+    </script>
   </head>
 
   <body>
+    <noscript>
+      Konsole Group: PR, digital marketing and reputation management agency in Raipur, Chhattisgarh.
+      Call +91 99933 33902 or email info@konsolegroup.com.
+    </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

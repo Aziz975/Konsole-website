@@ -44,11 +44,14 @@ import ProtectedRoute from "./components/ProtectedRoute";
 
 import BlogPage from "./Pages/BlogPage";
 import HeroEditor from "./Pages/HeroEditor";
+import NotFound from "./Pages/NotFound";
+import RouteSeo from "./seo/RouteSeo";
 
 const App = () => {
     return (
         <BrowserRouter>
             <ScrollToTop />
+            <RouteSeo />
             <TopupButton />
 
             <HiringPopupProvider>
@@ -73,9 +76,11 @@ const App = () => {
                         <Route path="/contact" element={<Contact />} />
                         <Route path="/ourteam" element={<OurTeam />} />
                         <Route path="/blogs" element={<BlogPage />} />
+                        <Route path="/blogs/:slug" element={<BlogPage />} />
                         <Route path="/ourmanagement" element={<OurManagement />} />
                         <Route path="/hiring" element={<Hiring />} />
                         <Route path="/ourgroupcompanies" element={<OurGroupCompanies />} />
+                        <Route path="*" element={<NotFound />} />
 
                     </Route>
 
@@ -93,8 +98,7 @@ const App = () => {
                         <Route path="/admin/hero" element={<HeroEditor />} />
                     </Route>
 
-                    {/* DEFAULT ROUTE */}
-                    <Route path="*" element={<Navigate to="/" replace />} />
+                    {/* Unknown URLs show the 404 page (inside the website layout above) */}
 
                 </Routes>
             </HiringPopupProvider>

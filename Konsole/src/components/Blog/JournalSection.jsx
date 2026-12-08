@@ -245,7 +245,7 @@ export default function JournalSection() {
 
                 <br className="hidden sm:block" />
 
-                from Circulogy delivered to your inbox.
+                from Konsole Group delivered to your inbox.
 
               </p>
 

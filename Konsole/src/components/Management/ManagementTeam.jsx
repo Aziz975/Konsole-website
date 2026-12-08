@@ -1490,7 +1490,7 @@ const OurManagement = () => {
               </motion.p>
 
               <div className="mt-1 text-left">
-                <h2
+                <h1
                   className="max-w-[780px] text-left text-[40px] font-bold leading-[0.98] tracking-[-0.05em] sm:text-[54px] md:text-[64px] lg:text-[42px]"
                   aria-label="Meet the minds driving our vision forward."
                 >
@@ -1501,7 +1501,7 @@ const OurManagement = () => {
                   <span className="block" style={{ color: COLORS.coral }}>
                     forward.
                   </span>
-                </h2>
+                </h1>
 
                 <motion.div
                   initial={{ scaleX: 0, opacity: 0 }}

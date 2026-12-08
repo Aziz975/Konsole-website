@@ -106,7 +106,7 @@
 
 //           {/* Description */}
 //           <p className={`mt-7 max-w-[590px] text-[16px] leading-[1.55] text-[#273344] sm:text-[17px] md:text-[18px] ${visible ? "animate-[fadeUp_0.9s_cubic-bezier(0.22,1,0.36,1)_1.8s_forwards]" : "translate-y-12 opacity-0"}`}>
-//             Konsolde Group is a full-service communication and reputation
+//             Konsole Group is a full-service communication and reputation
 //             management agency. We help brands, organizations and leaders
 //             navigate the modern media landscape with creativity, insight and
 //             integrity.
@@ -332,7 +332,7 @@ export default function AboutSection() {
 
           {/* Description */}
           <p className={`mt-7 max-w-[590px] text-[16px] leading-[1.55] text-[#273344] sm:text-[17px] md:text-[18px] ${visible ? "animate-[fadeUp_0.9s_cubic-bezier(0.22,1,0.36,1)_1.8s_forwards]" : "translate-y-12 opacity-0"}`}>
-            Konsolde Group is a full-service communication and reputation
+            Konsole Group is a full-service communication and reputation
             management agency. We help brands, organizations and leaders
             navigate the modern media landscape with creativity, insight and
             integrity.
