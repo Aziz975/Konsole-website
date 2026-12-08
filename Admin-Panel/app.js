@@ -1,4 +1,3 @@
-
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -8,20 +7,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import env from './config/env.js';
+import pool from './config/db.js';
 import { apiLimiter } from './middleware/rateLimiters.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 import authRoutes from './routes/authRoutes.js';
 import blogRoutes from './routes/blogRoutes.js';
 import adminBlogRoutes from './routes/adminBlogRoutes.js';
-import heroRoutes from './routes/hero.js'; // NEW
+import heroRoutes from './routes/hero.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const app = express();
 
-// Needed behind Nginx / Render / Railway etc.
-if (env.isProd) app.set('trust proxy', 1);
+// The API always runs behind a reverse proxy (Nginx/Apache). Without this, every
+// visitor shares one rate-limit bucket and req.protocol/secure cookies are wrong.
+app.set('trust proxy', 1);
 
 // Security
 app.use(
@@ -30,8 +31,10 @@ app.use(
   })
 );
 
-// Serve uploaded images
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Serve uploaded images (also under /api/uploads, in case the API is ever mounted at /api).
+const uploadsStatic = express.static(path.join(__dirname, 'uploads'));
+app.use('/uploads', uploadsStatic);
+app.use('/api/uploads', uploadsStatic);
 
 // CORS
 app.use(
@@ -53,9 +56,18 @@ app.use(cookieParser());
 if (!env.isProd) app.use(morgan('dev'));
 
 // Health check
-app.get('/api/health', (req, res) =>
-  res.json({ status: 'ok' })
-);
+app.get('/api/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.json({ status: 'ok', database: 'connected' });
+  } catch (err) {
+    res.status(503).json({
+      status: 'error',
+      database: 'not connected',
+      ...(env.isProd ? {} : { detail: err.message }),
+    });
+  }
+});
 
 // API rate limiter
 app.use('/api', apiLimiter);
@@ -65,7 +77,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/blogs', blogRoutes);
 app.use('/api/admin/blogs', adminBlogRoutes);
 
-// NEW HERO ROUTE - MUST BE BEFORE notFound
+// Hero route - must be before notFound
 app.use('/api/hero', heroRoutes);
 
 // 404 and error handlers MUST REMAIN LAST
