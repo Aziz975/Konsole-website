@@ -1,5 +1,7 @@
 # Konsole deployment
 
+> **Step-by-step guide for the Bluehost VPS (with or without cPanel/WHM): [DEPLOY-BLUEHOST-VPS.md](DEPLOY-BLUEHOST-VPS.md).**
+
 The frontend is a Vite/React static site for cPanel. The Express/MySQL API runs separately on the Blurhost VPS at `https://api.konsolegroup.com`.
 
 ## 1. Configure DNS and HTTPS

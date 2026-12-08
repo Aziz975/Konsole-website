@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import pool from '../config/db.js';
 import HttpError from '../utils/httpError.js';
 import asyncHandler from '../utils/asyncHandler.js';

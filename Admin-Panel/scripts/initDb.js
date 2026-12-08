@@ -30,9 +30,15 @@ const BLOG_COLUMNS = {
   });
 
   try {
-    await conn.query(
-      `CREATE DATABASE IF NOT EXISTS \`${env.db.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-    );
+    // A dedicated DB user (or cPanel "MySQL Databases") often may not
+    // run CREATE DATABASE, so a failure here is only a warning.
+    try {
+      await conn.query(
+        `CREATE DATABASE IF NOT EXISTS \`${env.db.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+    } catch (err) {
+      console.warn(`Could not create database (${err.message}). Using the existing "${env.db.database}".`);
+    }
     await conn.query(`USE \`${env.db.database}\``);
     const sql = fs.readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), '../sql/schema.sql'),

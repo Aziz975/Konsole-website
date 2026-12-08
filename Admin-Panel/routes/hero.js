@@ -6,6 +6,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 
 import db from "../config/db.js";
+import { requireAdmin } from "../middleware/auth.js";
 
 const router = express.Router();
 
@@ -81,7 +82,8 @@ router.get("/", async (req, res) => {
 
 // ================= UPDATE HERO CONTENT =================
 
-router.put("/", upload.single("image"), async (req, res) => {
+// Admin only (the check runs before multer, so logged-out requests never write files).
+router.put("/", requireAdmin, upload.single("image"), async (req, res) => {
   try {
     const {
       title_line_1,

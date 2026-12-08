@@ -145,6 +145,7 @@ export default function HeroEditor() {
 
       const response = await fetch(`${API_URL}/api/hero`, {
         method: "PUT",
+        credentials: "include", // admin session cookie (PUT /api/hero needs admin login)
         body: formData,
       });
 

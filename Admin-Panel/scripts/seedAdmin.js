@@ -1,5 +1,5 @@
 // Creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD in .env (skips if the email exists).
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import pool from '../config/db.js';
 import { normalizeEmail, isValidEmail, PASSWORD_MIN, PASSWORD_MAX } from '../utils/validators.js';
 
