@@ -101,7 +101,7 @@ export default function ChangePassword() {
           <input
             type="password"
             autoComplete="new-password"
-            minLength={12}
+            minLength={8}
             maxLength={72}
             required
             value={newPassword}
@@ -109,18 +109,18 @@ export default function ChangePassword() {
             className="w-full rounded-xl border border-slate-200 px-4 py-3"
           />
           <p className="mt-1 text-xs text-slate-500">
-            Use at least 12 characters.
+            Use at least 8 characters.
           </p>
         </div>
 
         <div>
           <label className="mb-2 block text-sm font-semibold">
-            Confirm New Passwordd
+            Confirm New Password
           </label>
           <input
             type="password"
             autoComplete="new-password"
-            minLength={12}
+            minLength={8}
             maxLength={72}
             required
             value={confirmPassword}

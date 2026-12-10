@@ -92,7 +92,7 @@ const App = () => {
 
 
 
-                    <Route >
+                    <Route element={<ProtectedRoute />}>
                         <Route path="/admin/dashboard" element={<AdminBlog />} />
                         <Route path="/admin/changepassword" element={<ChangePassword />} />
                         <Route path="/admin/hero" element={<HeroEditor />} />

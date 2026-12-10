@@ -90,6 +90,12 @@ export default function HeroEditor() {
     fetchHero();
   }, []);
 
+  // Release the previous local preview when it is replaced or the page closes.
+  useEffect(() => {
+    if (!preview.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(preview);
+  }, [preview]);
+
   // ================= HANDLE INPUTS =================
 
   const handleChange = (e) => {

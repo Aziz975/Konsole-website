@@ -162,9 +162,10 @@ const normalizeArticle = (row, fallback = {}) => {
 };
 
 const fetchArticleDetails = async (article, signal) => {
+  // The public API looks posts up by slug, so try that first.
   const identifiers = [
-    article?.id,
     article?.slug,
+    article?.id,
   ].filter((value) => value != null && String(value).trim() !== "");
 
   for (const identifier of identifiers) {
@@ -715,7 +716,8 @@ const CircularJournal = () => {
         setLoading(true);
         setError("");
 
-        const response = await fetch(`${API_BASE_URL}/blogs`, {
+        // The API returns 9 posts by default; 50 is its maximum per request.
+        const response = await fetch(`${API_BASE_URL}/blogs?limit=50`, {
           method: "GET",
           headers: { Accept: "application/json" },
           signal: controller.signal,
