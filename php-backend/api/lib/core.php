@@ -76,7 +76,7 @@ function q(string $sql, array $params = []): PDOStatement
     return $st;
 }
 
-const DATE_COLUMNS = ['created_at', 'updated_at', 'published_at', 'last_login_at', 'password_changed_at'];
+const DATE_COLUMNS = ['created_at', 'updated_at', 'published_at', 'scheduled_at', 'last_login_at', 'password_changed_at'];
 
 // MySQL "2026-12-08 10:00:00" -> "2026-12-08T10:00:00.000Z" (what the frontend already parses).
 function format_row(?array $row): ?array

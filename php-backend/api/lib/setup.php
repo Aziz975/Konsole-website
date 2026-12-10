@@ -32,8 +32,10 @@ function install_schema(): array
       description TEXT NULL,
       content LONGTEXT NOT NULL,
       image VARCHAR(500) NULL,
-      status ENUM('draft','published') NOT NULL DEFAULT 'draft',
+      hashtags VARCHAR(500) NULL,
+      status ENUM('draft','published','scheduled') NOT NULL DEFAULT 'draft',
       published_at DATETIME NULL,
+      scheduled_at DATETIME NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (id),
@@ -42,28 +44,7 @@ function install_schema(): array
       KEY idx_blogs_category (category)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    // Upgrade a blogs table created by the old Node schema.
-    $have = array_column($pdo->query('SHOW COLUMNS FROM blogs')->fetchAll(), 'Field');
-    $add = [
-        'author' => 'ALTER TABLE blogs ADD COLUMN author VARCHAR(255) NULL AFTER category',
-        'publication_date' => 'ALTER TABLE blogs ADD COLUMN publication_date VARCHAR(30) NULL AFTER author',
-        'description' => 'ALTER TABLE blogs ADD COLUMN description TEXT NULL AFTER publication_date',
-        'image' => 'ALTER TABLE blogs ADD COLUMN image VARCHAR(500) NULL AFTER content',
-        'published_at' => 'ALTER TABLE blogs ADD COLUMN published_at DATETIME NULL AFTER status',
-    ];
-    foreach ($add as $col => $sql) {
-        if (!in_array($col, $have, true)) {
-            $pdo->exec($sql);
-            $have[] = $col;
-            $log[] = "Added blogs.$col";
-            if ($col === 'description' && in_array('excerpt', $have, true)) {
-                $pdo->exec('UPDATE blogs SET description = excerpt WHERE description IS NULL');
-            }
-            if ($col === 'image' && in_array('cover_image', $have, true)) {
-                $pdo->exec('UPDATE blogs SET image = cover_image WHERE image IS NULL');
-            }
-        }
-    }
+    $log = array_merge($log, upgrade_blogs_table($pdo));
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS hero_sections (
       id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -100,6 +81,49 @@ function install_schema(): array
       PRIMARY KEY (k)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
+    return $log;
+}
+
+/**
+ * Adds blog columns that newer versions need. Cheap when nothing is missing (one SHOW COLUMNS),
+ * so the API runs it before blog requests: deploying new code upgrades the table by itself.
+ */
+function upgrade_blogs_table(PDO $pdo): array
+{
+    $log = [];
+    $columns = [];
+    foreach ($pdo->query('SHOW COLUMNS FROM blogs')->fetchAll() as $c) $columns[$c['Field']] = $c['Type'];
+    $have = array_keys($columns);
+
+    $add = [
+        // Older Node schema
+        'author' => 'ALTER TABLE blogs ADD COLUMN author VARCHAR(255) NULL AFTER category',
+        'publication_date' => 'ALTER TABLE blogs ADD COLUMN publication_date VARCHAR(30) NULL AFTER author',
+        'description' => 'ALTER TABLE blogs ADD COLUMN description TEXT NULL AFTER publication_date',
+        'image' => 'ALTER TABLE blogs ADD COLUMN image VARCHAR(500) NULL AFTER content',
+        'published_at' => 'ALTER TABLE blogs ADD COLUMN published_at DATETIME NULL AFTER status',
+        // Hashtags and scheduled publishing
+        'hashtags' => 'ALTER TABLE blogs ADD COLUMN hashtags VARCHAR(500) NULL AFTER image',
+        'scheduled_at' => 'ALTER TABLE blogs ADD COLUMN scheduled_at DATETIME NULL AFTER published_at',
+    ];
+    foreach ($add as $col => $sql) {
+        if (!in_array($col, $have, true)) {
+            $pdo->exec($sql);
+            $have[] = $col;
+            $log[] = "Added blogs.$col";
+            if ($col === 'description' && in_array('excerpt', $have, true)) {
+                $pdo->exec('UPDATE blogs SET description = excerpt WHERE description IS NULL');
+            }
+            if ($col === 'image' && in_array('cover_image', $have, true)) {
+                $pdo->exec('UPDATE blogs SET image = cover_image WHERE image IS NULL');
+            }
+        }
+    }
+
+    if (isset($columns['status']) && stripos($columns['status'], "'scheduled'") === false) {
+        $pdo->exec("ALTER TABLE blogs MODIFY status ENUM('draft','published','scheduled') NOT NULL DEFAULT 'draft'");
+        $log[] = 'Added the scheduled blog status';
+    }
     return $log;
 }
 

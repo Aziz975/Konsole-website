@@ -50,6 +50,7 @@ export const blogApi = {
   getBySlug: (slug) => request(`/blogs/${encodeURIComponent(slug)}`),
   // admin dashboard
   adminList: (params) => request(`/admin/blogs${qs(params)}`),
+  categories: () => request("/admin/blogs/categories"),
   adminGet: (id) => request(`/admin/blogs/${id}`),
   create: (post) => request("/admin/blogs", { method: "POST", body: post }),
   update: (id, post) => request(`/admin/blogs/${id}`, { method: "PUT", body: post }),
@@ -81,7 +82,7 @@ export const heroApi = {
 
   update: async (payload) => {
     const res = await fetch(`${API_BASE_URL}/hero`, {
-      method: "PUT",
+      method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

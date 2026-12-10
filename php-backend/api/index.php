@@ -46,6 +46,8 @@ try {
     if (($path === '/auth/me' || $path === '/auth/profile') && $method === 'GET') auth_me();
     if ($path === '/auth/change-password' && in_array($method, ['POST', 'PUT'], true)) auth_change_password();
 
+    if (strpos($path . '/', '/blogs/') === 0 || strpos($path . '/', '/admin/blogs/') === 0) blogs_prepare();
+
     // public blogs
     if (($path === '/blogs' || $path === '/blogs/public') && $method === 'GET') blogs_list_published();
     if (preg_match('#^/blogs/([^/]+)$#', $path, $m) && $method === 'GET') blogs_get_by_slug($m[1]);
@@ -56,6 +58,7 @@ try {
         if ($path === '/admin/blogs' && $method === 'GET') blogs_list_all();
         if ($path === '/admin/blogs' && $method === 'POST') blogs_create($admin);
         if ($path === '/admin/blogs/upload' && $method === 'POST') blogs_upload();
+        if ($path === '/admin/blogs/categories' && $method === 'GET') blogs_categories();
         if (preg_match('#^/admin/blogs/([^/]+)$#', $path, $m)) {
             if (!ctype_digit($m[1])) throw new HttpError(404, 'Blog post not found.');
             $id = (int) $m[1];
@@ -67,7 +70,9 @@ try {
 
     // hero
     if ($path === '/hero' && $method === 'GET') hero_get();
-    if ($path === '/hero' && $method === 'PUT') {
+    // POST is what the editor uses: PHP parses multipart POST bodies (with the image) natively,
+    // while multipart PUT needs a fallback parser that fails on some shared hosts. PUT still works.
+    if ($path === '/hero' && in_array($method, ['POST', 'PUT'], true)) {
         require_admin();
         hero_update();
     }

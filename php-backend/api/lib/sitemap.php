@@ -35,6 +35,7 @@ function sitemap_xml(): void
     }
 
     try {
+        blogs_prepare(); // publishes scheduled posts that are due
         $rows = q("SELECT slug, updated_at FROM blogs WHERE status = 'published' ORDER BY created_at DESC")->fetchAll();
         foreach ($rows as $r) {
             $urls[] = [

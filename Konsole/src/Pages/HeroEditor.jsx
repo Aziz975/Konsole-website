@@ -14,6 +14,19 @@ const getImageUrl = (image) => {
   return `${API_URL}/${image.replace(/^\/+/, "")}`;
 };
 
+// A server error page (HTML) instead of JSON becomes a readable message, not a JSON parse error.
+const readJson = async (response) => {
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      success: false,
+      message: `The server answered with an unexpected response (HTTP ${response.status}).`,
+    };
+  }
+};
+
 const inputClass =
   "w-full rounded-xl border border-white/10 bg-[#0b0f10] px-4 py-3.5 text-sm text-white outline-none transition-all duration-200 placeholder:text-[#697476] hover:border-white/20 focus:border-[#ffd21c] focus:ring-4 focus:ring-[#ffd21c]/10";
 
@@ -57,8 +70,8 @@ export default function HeroEditor() {
 
   const fetchHero = async () => {
     try {
-      const response = await fetch(`${API_URL}/api/hero`);
-      const result = await response.json();
+      const response = await fetch(`${API_URL}/api/hero`, { cache: "no-store" });
+      const result = await readJson(response);
 
       if (!response.ok || !result.success) {
         throw new Error(
@@ -149,14 +162,19 @@ export default function HeroEditor() {
         formData.append("image", newImage);
       }
 
+      // POST, not PUT: PHP reads multipart POST bodies (with the image) natively,
+      // while multipart PUT failed on the live cPanel server.
       const response = await fetch(`${API_URL}/api/hero`, {
-        method: "PUT",
+        method: "POST",
         credentials: "include", // admin session cookie (PUT /api/hero needs admin login)
         body: formData,
       });
 
-      const result = await response.json();
+      const result = await readJson(response);
 
+      if (response.status === 401) {
+        throw new Error("Your admin session has expired. Sign in again, then save.");
+      }
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Hero update failed");
       }

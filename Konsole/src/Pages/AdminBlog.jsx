@@ -12,12 +12,22 @@ import {
   Image as ImageIcon,
   Save,
   Send,
-  Link,
+  Eye,
+  CalendarClock,
+  CalendarDays,
+  X,
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
 import { authApi, blogApi } from "../lib/api";
 import { API_ORIGIN } from "../lib/apiConfig";
+import { normalizeArticle, parseHashtags } from "../lib/blogArticle";
+import ArticleModal from "../components/Blog/ArticleModal";
+import {
+  ContentEditor,
+  HashtagInput,
+  CategorySelect,
+} from "../components/Admin/BlogEditorFields";
 
 const API_BASE = API_ORIGIN;
 
@@ -71,6 +81,35 @@ const formatDateForDisplay = (dateValue) => {
   });
 };
 
+// ================= SCHEDULE TIME HELPERS =================
+
+const pad = (n) => String(n).padStart(2, "0");
+
+// Date -> "YYYY-MM-DDTHH:mm" in the admin's own time zone (for <input type="datetime-local">)
+const toLocalInput = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+
+const defaultScheduleTime = () => {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(10, 0, 0, 0);
+  return toLocalInput(d);
+};
+
+const formatScheduleTime = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
 // ================= IMAGE URL =================
 
 const imageUrl = (src) => {
@@ -95,7 +134,9 @@ const emptyArticle = {
   image: "",
   description: "",
   content: "",
+  hashtags: [],
   status: "draft",
+  scheduled_at: "",
 };
 
 // ================= DATABASE TO FORM DATA =================
@@ -119,7 +160,9 @@ const toView = (blog) => ({
   ),
 
   content: blog.content || "",
+  hashtags: parseHashtags(blog.hashtags),
   status: blog.status || "draft",
+  scheduled_at: blog.scheduled_at || "",
 });
 
 // ================= ADMIN BLOG =================
@@ -131,6 +174,16 @@ export default function AdminBlog() {
   const [form, setForm] = useState({ ...emptyArticle });
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
+  // Status of the post being edited, as saved (decides "Publish" vs "Update").
+  const [editingStatus, setEditingStatus] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [schedule, setSchedule] = useState({
+    open: false,
+    when: "",
+    useAsPostDate: true,
+  });
+  const [saving, setSaving] = useState(false);
 
   // ================= LOGOUT =================
 
@@ -165,8 +218,20 @@ export default function AdminBlog() {
     }
   };
 
+  const loadCategories = async () => {
+    try {
+      const res = await blogApi.categories();
+      setCategories(
+        Array.isArray(res.data) ? res.data.map((c) => c.name) : []
+      );
+    } catch (err) {
+      console.error("Failed to load categories:", err);
+    }
+  };
+
   useEffect(() => {
     loadBlogs();
+    loadCategories();
   }, []);
 
   // ================= UPDATE FORM FIELD =================
@@ -200,11 +265,15 @@ export default function AdminBlog() {
     });
 
     setEditingId(null);
+    setEditingStatus(null);
+    setSchedule({ open: false, when: "", useAsPostDate: true });
   };
 
   // ================= CREATE / UPDATE BLOG =================
 
-  const handleSubmit = async (status) => {
+  // status: "draft" | "published" | "scheduled" (scheduledAt is a local datetime string)
+  const handleSubmit = async (status, scheduledAt = "") => {
+    if (saving) return;
     if (!form.title.trim()) {
       alert("Please enter a blog title.");
       return;
@@ -225,6 +294,22 @@ export default function AdminBlog() {
       return;
     }
 
+    let scheduledIso;
+    let postDate = form.date;
+    if (status === "scheduled") {
+      const when = new Date(scheduledAt);
+      if (!scheduledAt || Number.isNaN(when.getTime())) {
+        alert("Pick a date and time to publish this blog.");
+        return;
+      }
+      if (when.getTime() <= Date.now() + 60 * 1000) {
+        alert("The schedule time must be at least a minute in the future.");
+        return;
+      }
+      scheduledIso = when.toISOString();
+      if (schedule.useAsPostDate) postDate = scheduledAt.slice(0, 10);
+    }
+
     const payload = {
       title: form.title.trim(),
       slug:
@@ -239,29 +324,36 @@ export default function AdminBlog() {
       category: form.category.trim(),
       author: form.author.trim(),
 
-      publication_date: form.date,
+      publication_date: postDate,
 
       description: form.description,
       content: form.content,
       image: form.image,
+      hashtags: form.hashtags,
 
       status,
+      ...(scheduledIso ? { scheduled_at: scheduledIso } : {}),
     };
 
+    setSaving(true);
     try {
       if (editingId !== null) {
         await blogApi.update(editingId, payload);
-        alert("Blog updated successfully!");
       } else {
         await blogApi.create(payload);
-        alert(
-          status === "published"
-            ? "Blog published successfully!"
-            : "Blog saved as draft successfully!"
-        );
       }
 
-      await loadBlogs();
+      alert(
+        status === "scheduled"
+          ? `Blog scheduled. It goes live on ${formatScheduleTime(scheduledIso)}.`
+          : status === "draft"
+            ? "Blog saved as draft."
+            : editingStatus === "published"
+              ? "Blog updated successfully!"
+              : "Blog published successfully!"
+      );
+
+      await Promise.all([loadBlogs(), loadCategories()]);
       resetForm();
     } catch (err) {
       console.error("Blog submission failed:", err);
@@ -271,8 +363,32 @@ export default function AdminBlog() {
         : "";
 
       alert((err.message || "Unable to save blog.") + details);
+    } finally {
+      setSaving(false);
     }
   };
+
+  // ================= SCHEDULE / PREVIEW =================
+
+  const openSchedule = () => {
+    const saved = form.scheduled_at ? new Date(form.scheduled_at) : null;
+    setSchedule((prev) => ({
+      ...prev,
+      open: true,
+      when:
+        prev.when ||
+        (saved && saved.getTime() > Date.now() ? toLocalInput(saved) : defaultScheduleTime()),
+    }));
+  };
+
+  const previewArticle = previewOpen
+    ? normalizeArticle({
+        ...form,
+        title: form.title || "Untitled article",
+        date: form.date,
+        image: imageUrl(form.image),
+      })
+    : null;
 
   // ================= EDIT BLOG =================
 
@@ -286,6 +402,8 @@ export default function AdminBlog() {
       });
 
       setEditingId(blog.id);
+      setEditingStatus(res.data.status || "draft");
+      setSchedule({ open: false, when: "", useAsPostDate: true });
 
       document
         .getElementById("create-article")
@@ -574,11 +692,20 @@ export default function AdminBlog() {
                             className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                               blog.status === "published"
                                 ? "bg-emerald-400/10 text-emerald-300"
-                                : "bg-amber-400/10 text-amber-300"
+                                : blog.status === "scheduled"
+                                  ? "bg-sky-400/10 text-sky-300"
+                                  : "bg-amber-400/10 text-amber-300"
                             }`}
                           >
                             {blog.status || "draft"}
                           </span>
+
+                          {blog.status === "scheduled" && blog.scheduled_at && (
+                            <p className="mt-1.5 flex items-center gap-1 text-xs text-[#98a4a6]">
+                              <CalendarClock size={12} />
+                              {formatScheduleTime(blog.scheduled_at)}
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4">
@@ -707,27 +834,19 @@ export default function AdminBlog() {
                   </p>
                 </div>
 
-                {/* Editable Publication Date */}
-
-                <div>
-                  <label className="mb-2 block text-sm font-semibold text-[#e8eeee]">
-                    Publication Date
-                  </label>
-
-                  <input
-                    type="date"
-                    required
-                    value={form.date || ""}
-                    onChange={(e) =>
-                      updateField("date", e.target.value)
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-[#0b0f10] px-4 py-3.5 text-sm text-[#e8eeee] outline-none transition focus:border-[#ffd21c] focus:ring-4 focus:ring-[#ffd21c]/10"
-                  />
-
-                  <p className="mt-1 text-xs text-[#748184]">
-                    Select the date you want displayed on your blog.
-                  </p>
-                </div>
+                {editingId !== null && (
+                  <div>
+                    <label className="mb-2 block text-sm font-semibold text-[#e8eeee]">
+                      Current Status
+                    </label>
+                    <p className="rounded-xl border border-white/10 bg-[#0b0f10] px-4 py-3.5 text-sm capitalize text-[#b8c2c3]">
+                      {editingStatus}
+                      {editingStatus === "scheduled" && form.scheduled_at
+                        ? ` · goes live ${formatScheduleTime(form.scheduled_at)}`
+                        : ""}
+                    </p>
+                  </div>
+                )}
 
               </div>
 
@@ -775,15 +894,10 @@ export default function AdminBlog() {
                     Category
                   </label>
 
-                  <input
-                    type="text"
-                    required
+                  <CategorySelect
                     value={form.category}
-                    onChange={(e) =>
-                      updateField("category", e.target.value)
-                    }
-                    placeholder="Enter blog category"
-                    className="w-full rounded-xl border border-white/10 bg-[#0b0f10] px-4 py-3.5 text-sm text-[#e8eeee] outline-none transition placeholder:text-[#697476] focus:border-[#ffd21c] focus:ring-4 focus:ring-[#ffd21c]/10"
+                    options={categories}
+                    onChange={(value) => updateField("category", value)}
                   />
                 </div>
 
@@ -814,15 +928,28 @@ export default function AdminBlog() {
                   Blog Content
                 </label>
 
-                <textarea
-                  rows={9}
+                <ContentEditor
                   required
                   value={form.content}
-                  onChange={(e) =>
-                    updateField("content", e.target.value)
-                  }
-                  placeholder="Start writing your blog..."
-                  className="w-full resize-y rounded-xl border border-white/10 bg-[#0b0f10] px-4 py-3.5 text-sm leading-7 text-[#e8eeee] outline-none transition placeholder:text-[#697476] focus:border-[#ffd21c] focus:ring-4 focus:ring-[#ffd21c]/10"
+                  onChange={(value) => updateField("content", value)}
+                />
+
+                <p className="mt-1 text-xs leading-5 text-[#748184]">
+                  Select text and use the toolbar. Leave a blank line between
+                  paragraphs. Use Preview to see the formatted article.
+                </p>
+              </div>
+
+              {/* Hashtags */}
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#e8eeee]">
+                  Hashtags
+                </label>
+
+                <HashtagInput
+                  value={form.hashtags}
+                  onChange={(tags) => updateField("hashtags", tags)}
                 />
               </div>
 
@@ -908,40 +1035,186 @@ export default function AdminBlog() {
                 </div>
               </div>
 
-              {/* Blog Status */}
+              {/* Date shown on the post */}
 
-              <div>
-                <label className="mb-2 block text-sm font-semibold text-[#e8eeee]">
-                  Blog Status
-                </label>
+              <div className="rounded-xl border border-white/10 bg-[#0b0f10] p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#ffd21c]/10 text-[#ffd21c]">
+                      <CalendarDays size={19} />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="post-date"
+                        className="block text-sm font-semibold text-[#e8eeee]"
+                      >
+                        Date shown on the post
+                      </label>
+                      <p className="mt-1 max-w-md text-xs leading-5 text-[#748184]">
+                        Printed on the article and on its blog card. It does not
+                        decide when the post goes live: use Schedule for that.
+                      </p>
+                    </div>
+                  </div>
 
-                <p className="text-sm leading-6 text-[#98a4a6]">
-                  Save Draft keeps the blog as a draft in this dashboard.
-                  Publish Blog marks it as published.
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="post-date"
+                      type="date"
+                      required
+                      value={form.date || ""}
+                      onChange={(e) => updateField("date", e.target.value)}
+                      className="rounded-xl border border-white/10 bg-[#12181a] px-4 py-3 text-sm text-[#e8eeee] outline-none transition [color-scheme:dark] focus:border-[#ffd21c] focus:ring-4 focus:ring-[#ffd21c]/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateField("date", getTodayDate())}
+                      className="rounded-xl border border-white/10 px-3 py-3 text-xs font-semibold text-[#b8c2c3] transition hover:bg-white/5 hover:text-white"
+                    >
+                      Today
+                    </button>
+                  </div>
+                </div>
+
+                <p className="mt-4 border-t border-white/10 pt-3 text-xs text-[#98a4a6]">
+                  Readers will see:{" "}
+                  <span className="font-semibold uppercase text-[#e8eeee]">
+                    {formatDateForDisplay(form.date)}
+                  </span>
                 </p>
               </div>
 
+              {/* Publishing */}
+
+              <div>
+                <label className="mb-2 block text-sm font-semibold text-[#e8eeee]">
+                  Publishing
+                </label>
+
+                <p className="text-sm leading-6 text-[#98a4a6]">
+                  <strong className="text-[#d1d9da]">Save Draft</strong> keeps it
+                  private. <strong className="text-[#d1d9da]">Schedule</strong>{" "}
+                  publishes it automatically at the time you pick.{" "}
+                  <strong className="text-[#d1d9da]">
+                    {editingStatus === "published" ? "Update Blog" : "Publish Blog"}
+                  </strong>{" "}
+                  {editingStatus === "published"
+                    ? "saves your changes to the live post."
+                    : "makes it live now."}
+                </p>
+              </div>
+
+              {/* Schedule panel */}
+
+              {schedule.open && (
+                <div className="rounded-xl border border-sky-400/20 bg-sky-400/[0.06] p-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="flex items-center gap-2 text-sm font-semibold text-white">
+                        <CalendarClock size={17} className="text-sky-300" />
+                        Schedule this blog
+                      </p>
+                      <p className="mt-1 text-xs leading-5 text-[#98a4a6]">
+                        Time is in your own time zone (
+                        {Intl.DateTimeFormat().resolvedOptions().timeZone}). The
+                        post goes live within moments of this time, the next time
+                        anyone opens the blog.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setSchedule((s) => ({ ...s, open: false }))}
+                      aria-label="Close schedule"
+                      className="rounded-lg p-1.5 text-[#98a4a6] transition hover:bg-white/5 hover:text-white"
+                    >
+                      <X size={17} />
+                    </button>
+                  </div>
+
+                  <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <input
+                      type="datetime-local"
+                      value={schedule.when}
+                      min={toLocalInput(new Date())}
+                      onChange={(e) =>
+                        setSchedule((s) => ({ ...s, when: e.target.value }))
+                      }
+                      className="rounded-xl border border-white/10 bg-[#0b0f10] px-4 py-3 text-sm text-[#e8eeee] outline-none transition [color-scheme:dark] focus:border-sky-300 focus:ring-4 focus:ring-sky-300/10"
+                    />
+
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleSubmit("scheduled", schedule.when)}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-300 px-5 py-3 text-sm font-semibold text-[#0b0f10] transition hover:bg-sky-200 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <CalendarClock size={17} />
+                      Confirm Schedule
+                    </button>
+                  </div>
+
+                  <label className="mt-3 flex items-center gap-2 text-xs text-[#b8c2c3]">
+                    <input
+                      type="checkbox"
+                      checked={schedule.useAsPostDate}
+                      onChange={(e) =>
+                        setSchedule((s) => ({ ...s, useAsPostDate: e.target.checked }))
+                      }
+                      className="h-4 w-4 accent-[#ffd21c]"
+                    />
+                    Also use this day as the date shown on the post
+                  </label>
+                </div>
+              )}
+
               {/* Form Buttons */}
 
-              <div className="flex flex-col gap-3 border-t border-white/10 pt-6 sm:flex-row sm:justify-end">
+              <div className="flex flex-col gap-3 border-t border-white/10 pt-6 sm:flex-row sm:flex-wrap sm:justify-end">
 
                 <button
                   type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0b0f10] px-5 py-3 text-sm font-semibold text-[#d1d9da] transition hover:border-white/20 hover:bg-white/5 sm:mr-auto"
+                >
+                  <Eye size={17} />
+                  Preview
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
                   onClick={() => handleSubmit("draft")}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0b0f10] px-5 py-3 text-sm font-semibold text-[#d1d9da] transition hover:border-white/20 hover:bg-white/5"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0b0f10] px-5 py-3 text-sm font-semibold text-[#d1d9da] transition hover:border-white/20 hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Save size={17} />
-                  Save Draft
+                  {editingStatus === "published" ? "Unpublish to Draft" : "Save Draft"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={openSchedule}
+                  aria-expanded={schedule.open}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-sky-400/30 bg-sky-400/10 px-5 py-3 text-sm font-semibold text-sky-200 transition hover:bg-sky-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <CalendarClock size={17} />
+                  {editingStatus === "scheduled" ? "Reschedule" : "Schedule"}
                 </button>
 
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ffd21c] px-6 py-3 text-sm font-semibold text-[#111516] shadow-sm transition hover:bg-[#ffe066]"
+                  disabled={saving}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ffd21c] px-6 py-3 text-sm font-semibold text-[#111516] shadow-sm transition hover:bg-[#ffe066] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Send size={17} />
-                  {editingId !== null
-                    ? "Update Blog"
-                    : "Publish Blog"}
+                  {saving
+                    ? "Saving…"
+                    : editingStatus === "published"
+                      ? "Update Blog"
+                      : editingStatus === "scheduled"
+                        ? "Publish Now"
+                        : "Publish Blog"}
                 </button>
 
                 {editingId !== null && (
@@ -961,6 +1234,14 @@ export default function AdminBlog() {
           </form>
 
         </section>
+
+        {/* ================= PREVIEW ================= */}
+
+        <ArticleModal
+          article={previewArticle}
+          onClose={() => setPreviewOpen(false)}
+          previewNote="Preview: this is how the article will look. Nothing is saved or published yet."
+        />
 
         {/* ================= FOOTER ================= */}
 

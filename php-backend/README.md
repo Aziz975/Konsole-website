@@ -93,9 +93,16 @@ npm run build
 | GET | `/api/blogs?page=&limit=&search=&category=`, `/api/blogs/:slug` | public (published only) |
 | GET / POST | `/api/admin/blogs` | admin |
 | POST | `/api/admin/blogs/upload` (field `image`) | admin |
+| GET | `/api/admin/blogs/categories` (categories in use, for the editor's dropdown) | admin |
 | GET / PUT / DELETE | `/api/admin/blogs/:id` | admin |
 | GET | `/api/hero` | public |
-| PUT | `/api/hero` (multipart: `title_line_1..4`, `description`, `image`) | admin |
+| POST (or PUT) | `/api/hero` (multipart: `title_line_1..4`, `description`, `image`) | admin |
+
+**Blog fields:** `status` is `draft`, `published` or `scheduled`. A scheduled post needs `scheduled_at` (an ISO time in the future) and goes live automatically on the first blog request after that time, so no cron job is needed. `hashtags` takes a list or a comma/space separated string (up to 30). `publication_date` is the date shown on the post.
+
+**Upgrading:** new columns (`hashtags`, `scheduled_at`, the `scheduled` status) are added automatically on the first blog request after you upload new API files. You don't need to run `/api/setup` again.
+
+**Hero editor uses POST:** PHP only parses multipart bodies (text + image) natively for POST. Multipart PUT goes through a fallback parser that failed on the live server, so the editor sends POST.
 
 Login sets an HttpOnly cookie and also returns a bearer token. Failed logins are limited to 10 per 15 minutes per IP address.
 

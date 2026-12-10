@@ -2,8 +2,93 @@
 declare(strict_types=1);
 
 // The public list leaves out the (large) content column.
-const PUBLIC_LIST_COLUMNS = 'id, title, slug, description, image, category, author, publication_date, status, created_at, updated_at';
+const PUBLIC_LIST_COLUMNS = 'id, title, slug, description, image, hashtags, category, author, publication_date, published_at, status, created_at, updated_at';
 const IMAGE_KEYS = ['image', 'cover_image', 'image_url', 'imageUrl'];
+const BLOG_STATUSES = ['draft', 'published', 'scheduled'];
+const MAX_HASHTAGS = 30;
+
+/**
+ * Runs before every blog request: upgrades the table if this is new code on an older database,
+ * then publishes scheduled posts whose time has come. No cron job is needed.
+ */
+function blogs_prepare(): void
+{
+    static $done = false;
+    if ($done) return;
+    $done = true;
+    upgrade_blogs_table(db());
+    // The session time zone is UTC (see db()), and scheduled_at is stored in UTC.
+    q("UPDATE blogs SET status = 'published', published_at = scheduled_at, scheduled_at = NULL
+       WHERE status = 'scheduled' AND scheduled_at <= UTC_TIMESTAMP()");
+}
+
+// "#Branding, marketing #PR" or ["branding", "#pr"]  ->  "Branding,marketing,PR" (or null)
+function normalize_hashtags($value): ?string
+{
+    if (is_string($value)) $value = preg_split('/[\s,]+/u', $value);
+    if (!is_array($value)) throw new HttpError(400, 'Hashtags must be text or a list.', ['hashtags' => 'Invalid hashtags.']);
+
+    $tags = [];
+    foreach ($value as $raw) {
+        if (!is_string($raw)) continue;
+        $tag = preg_replace('/[^\p{L}\p{N}_]/u', '', ltrim(trim($raw), '#'));
+        if ($tag === '' || $tag === null) continue;
+        if (mb_strlen($tag) > 50) throw new HttpError(400, 'Each hashtag must be 50 characters or fewer.', ['hashtags' => 'Hashtag too long.']);
+        $key = mb_strtolower($tag);
+        if (!isset($tags[$key])) $tags[$key] = $tag; // one of each, case-insensitive; first spelling wins
+    }
+    if (count($tags) > MAX_HASHTAGS) {
+        throw new HttpError(400, 'Use at most ' . MAX_HASHTAGS . ' hashtags.', ['hashtags' => 'Too many hashtags.']);
+    }
+    $joined = implode(',', $tags);
+    if (strlen($joined) > 500) throw new HttpError(400, 'Hashtags are too long in total.', ['hashtags' => 'Too long.']);
+    return $joined !== '' ? $joined : null;
+}
+
+// ISO time from the browser ("2026-12-20T04:30:00.000Z") -> UTC "Y-m-d H:i:s"
+function parse_schedule_time($value): ?string
+{
+    $v = is_string($value) ? trim($value) : '';
+    if ($v === '') return null;
+    try {
+        $dt = new DateTimeImmutable($v, new DateTimeZone('UTC'));
+    } catch (Exception $e) {
+        throw new HttpError(400, 'The schedule time is not a valid date.', ['scheduled_at' => 'Invalid date.']);
+    }
+    return $dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+}
+
+/**
+ * Sets status, scheduled_at and published_at consistently.
+ * $existing is the stored row when updating, null when creating.
+ */
+function apply_status_rules(array &$input, ?array $existing): void
+{
+    $old = $existing['status'] ?? null;
+    $new = $input['status'] ?? ($old ?? 'draft');
+    $when = array_key_exists('scheduled_at', $input) ? $input['scheduled_at'] : ($existing['scheduled_at'] ?? null);
+    unset($input['scheduled_at']);
+
+    if ($new === 'scheduled') {
+        if (!$when) {
+            throw new HttpError(400, 'Pick a date and time to schedule the post.', ['scheduled_at' => 'Schedule time is required.']);
+        }
+        if (strtotime($when . ' UTC') <= time()) {
+            throw new HttpError(400, 'The schedule time must be in the future.', ['scheduled_at' => 'Pick a future time.']);
+        }
+        $input['status'] = 'scheduled';
+        $input['scheduled_at'] = $when;
+        $input['published_at'] = null;
+        return;
+    }
+
+    if ($existing === null || $new !== $old) {
+        $input['status'] = $new;
+        // Publishing sets published_at; switching back to draft clears it.
+        $input['published_at'] = $new === 'published' ? gmdate('Y-m-d H:i:s') : null;
+    }
+    if ($existing === null || $old === 'scheduled') $input['scheduled_at'] = null;
+}
 
 function parse_paging(): array
 {
@@ -127,8 +212,16 @@ function read_blog_input(array $body, bool $partial = false): array
     }
 
     if ($has('status')) {
-        if (!in_array($body['status'], ['draft', 'published'], true)) $errors['status'] = 'Status must be draft or published.';
+        if (!in_array($body['status'], BLOG_STATUSES, true)) $errors['status'] = 'Status must be draft, published or scheduled.';
         else $data['status'] = $body['status'];
+    }
+
+    if (array_key_exists('hashtags', $body)) {
+        $data['hashtags'] = $body['hashtags'] === null ? null : normalize_hashtags($body['hashtags']);
+    }
+
+    if ($has('scheduled_at')) {
+        $data['scheduled_at'] = parse_schedule_time($body['scheduled_at']);
     }
 
     if ($errors) throw new HttpError(400, implode(' ', array_values($errors)), $errors);
@@ -137,7 +230,7 @@ function read_blog_input(array $body, bool $partial = false): array
 
 function assert_publishable(string $status, $content): void
 {
-    if ($status === 'published' && trim((string) ($content ?? '')) === '') {
+    if ($status !== 'draft' && trim((string) ($content ?? '')) === '') {
         throw new HttpError(400, 'Article content is required to publish. Save it as a draft instead.', [
             'content' => 'Content is required to publish.',
         ]);
@@ -189,7 +282,7 @@ function blogs_list_all(): void
     $where = [];
     $params = [];
     $status = $_GET['status'] ?? '';
-    if (in_array($status, ['draft', 'published'], true)) {
+    if (in_array($status, BLOG_STATUSES, true)) {
         $where[] = 'status = ?';
         $params[] = $status;
     }
@@ -210,6 +303,19 @@ function blogs_list_all(): void
 
     $rows = q("SELECT * FROM blogs $clause $order", $params)->fetchAll();
     send_json(['data' => format_rows($rows), 'pagination' => pagination_info(1, max($total, 1), $total)]);
+}
+
+// GET /api/admin/blogs/categories  ->  categories already used by posts, for the editor's dropdown
+function blogs_categories(): void
+{
+    $rows = q(
+        "SELECT MIN(category) AS name, COUNT(*) AS posts FROM blogs
+         WHERE category IS NOT NULL AND TRIM(category) <> ''
+         GROUP BY category ORDER BY name"
+    )->fetchAll();
+    send_json(['data' => array_map(function ($r) {
+        return ['name' => $r['name'], 'posts' => (int) $r['posts']];
+    }, $rows)]);
 }
 
 function find_blog(int $id): array
@@ -239,7 +345,8 @@ function blogs_create(array $admin): void
 {
     [$body, $files] = request_input();
     $input = read_blog_input($body, false);
-    $status = $input['status'] ?? 'draft';
+    apply_status_rules($input, null);
+    $status = $input['status'];
     $content = $input['content'] ?? '';
     assert_publishable($status, $content);
 
@@ -249,8 +356,8 @@ function blogs_create(array $admin): void
 
     try {
         q(
-            'INSERT INTO blogs (title, slug, category, author, publication_date, description, content, image, status, published_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO blogs (title, slug, category, author, publication_date, description, content, image, hashtags, status, published_at, scheduled_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [
                 $input['title'],
                 $slug,
@@ -260,8 +367,10 @@ function blogs_create(array $admin): void
                 $input['description'] ?? null,
                 $content,
                 $image,
+                $input['hashtags'] ?? null,
                 $status,
-                $status === 'published' ? gmdate('Y-m-d H:i:s') : null,
+                $input['published_at'],
+                $input['scheduled_at'],
             ]
         );
     } catch (Throwable $e) {
@@ -293,13 +402,9 @@ function blogs_update(int $id): void
 
         if (!$input) throw new HttpError(400, 'Nothing to update.');
 
+        apply_status_rules($input, $existing);
         $newStatus = $input['status'] ?? $existing['status'];
         assert_publishable($newStatus, array_key_exists('content', $input) ? $input['content'] : $existing['content']);
-
-        // Publishing sets published_at; switching back to draft clears it.
-        if (isset($input['status']) && $input['status'] !== $existing['status']) {
-            $input['published_at'] = $input['status'] === 'published' ? gmdate('Y-m-d H:i:s') : null;
-        }
 
         $sets = [];
         $params = [];
