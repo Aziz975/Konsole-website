@@ -838,6 +838,24 @@ const Navbar = () => {
     { name: "Our Group Companies", path: "/ourgroupcompanies" },
   ];
 
+  // Every navbar link uses the Home link's look: 14px semibold, dark text,
+  // teal and a small lift on hover. Change it here to change all of them.
+  const NAV_LINK =
+    "relative whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 ease-out hover:-translate-y-[2px] hover:text-[#35a99b]";
+  // Same look inside the desktop dropdowns (with room to click).
+  const NAV_DROPDOWN_LINK =
+    "block rounded-lg px-4 py-3 text-[14px] font-semibold text-[#171717] transition-all duration-300 ease-out hover:-translate-y-[2px] hover:text-[#35a99b]";
+  // Mobile menu rows, like the mobile Home link.
+  const MOBILE_LINK =
+    "border-b border-gray-100 py-4 text-sm font-semibold text-[#171717] transition-colors hover:text-[#35a99b]";
+  // Text inside the dropdown <button>s. index.css has "button { font: inherit }"
+  // outside Tailwind's layers, which overrides font classes set on a <button>,
+  // so the size and weight go on an inner <span> instead.
+  const NAV_TEXT = "text-[14px] font-semibold";
+  const MOBILE_TEXT = "text-sm font-semibold";
+  const MOBILE_SUB_LINK =
+    "block px-3 py-3 text-sm font-semibold text-[#171717] transition-colors hover:text-[#35a99b]";
+
   return (
     <nav className="relative z-[9999] w-full rounded-b-[24px] bg-white shadow-sm">
 
@@ -869,7 +887,7 @@ const Navbar = () => {
           {/* HOME */}
           <Link
             to="/"
-            className="relative whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 ease-out hover:-translate-y-[2px] hover:text-[#35a99b]"
+            className={NAV_LINK}
           >
             Home
           </Link>
@@ -886,9 +904,9 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleAbout}
-              className="flex items-center gap-1 whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 hover:-translate-y-[2px] hover:text-[#35a99b]"
+              className={`${NAV_LINK} flex items-center gap-1`}
             >
-              Our Adhaar Card
+              <span className={NAV_TEXT}>Our Adhaar Card</span>
 
               <ChevronDown
                 size={15}
@@ -909,7 +927,7 @@ const Navbar = () => {
                   key={item.path}
                   to={item.path}
                   onClick={() => setIsAboutOpen(false)}
-                  className="block rounded-lg px-4 py-3 text-[14px] font-medium text-[#171717] transition-all duration-200 hover:translate-x-1 hover:bg-[#f3f3f3]"
+                  className={NAV_DROPDOWN_LINK}
                 >
                   {item.name}
                 </Link>
@@ -929,9 +947,9 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleServices}
-              className="flex items-center gap-1 whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 hover:-translate-y-[2px] hover:text-[#35a99b]"
+              className={`${NAV_LINK} flex items-center gap-1`}
             >
-              Menu Card
+              <span className={NAV_TEXT}>Menu Card</span>
 
               <ChevronDown
                 size={15}
@@ -952,7 +970,7 @@ const Navbar = () => {
                   key={service.path}
                   to={service.path}
                   onClick={() => setIsServicesOpen(false)}
-                  className="block rounded-lg px-4 py-3 text-[14px] font-medium text-[#171717] transition-all duration-200 hover:translate-x-1 hover:bg-[#f3f3f3]"
+                  className={NAV_DROPDOWN_LINK}
                 >
                   {service.name}
                 </Link>
@@ -972,9 +990,9 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleTeam}
-              className="flex items-center gap-1 whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 hover:-translate-y-[2px] hover:text-[#35a99b]"
+              className={`${NAV_LINK} flex items-center gap-1`}
             >
-              Kitne Aadmi hai
+              <span className={NAV_TEXT}>Kitne Aadmi hai</span>
 
               <ChevronDown
                 size={15}
@@ -995,7 +1013,7 @@ const Navbar = () => {
                   key={item.path}
                   to={item.path}
                   onClick={() => setIsTeamOpen(false)}
-                  className="block rounded-lg px-4 py-3 text-[14px] font-medium text-[#171717] transition-all duration-200 hover:translate-x-1 hover:bg-[#f3f3f3]"
+                  className={NAV_DROPDOWN_LINK}
                 >
                   {item.name}
                 </Link>
@@ -1014,7 +1032,7 @@ const Navbar = () => {
           {/* CONTACT */}
           <Link
             to="/contact"
-            className="whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 hover:-translate-y-[2px] hover:text-[#35a99b]"
+            className={NAV_LINK}
           >
             Hello Friends
           </Link>
@@ -1022,7 +1040,7 @@ const Navbar = () => {
           {/* Hiring */}
           <Link
             to="/hiring"
-            className="whitespace-nowrap text-[14px] font-semibold text-[#171717] transition-all duration-300 hover:-translate-y-[2px] hover:text-[#35a99b]"
+            className={NAV_LINK}
           >
             Looking For Sherpa (Hiring)
           </Link>
@@ -1035,7 +1053,7 @@ const Navbar = () => {
 
         <Link
           to="/contact"
-          className="hidden h-[39px] w-[127px] shrink-0 items-center justify-center gap-[7px] rounded-full bg-[#090d0e] text-[14px] font-medium text-white transition-all duration-300 hover:scale-105 hover:shadow-lg lg:flex"
+          className="hidden h-[39px] w-[127px] shrink-0 items-center justify-center gap-[7px] rounded-full bg-[#090d0e] text-[14px] font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg lg:flex"
         >
           Let's Talk
 
@@ -1082,7 +1100,7 @@ const Navbar = () => {
             <Link
               to="/"
               onClick={closeMenu}
-              className="border-b border-gray-100 py-4 text-sm font-semibold text-[#171717] transition-colors hover:text-[#35a99b]"
+              className={MOBILE_LINK}
             >
               Home
             </Link>
@@ -1091,9 +1109,9 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleAbout}
-              className="flex w-full items-center justify-between border-b border-gray-100 py-4 text-left text-sm font-semibold text-[#171717] transition-colors hover:text-[#35a99b]"
+              className={`${MOBILE_LINK} flex w-full items-center justify-between text-left`}
             >
-              <span>Our Adhaar Card</span>
+              <span className={MOBILE_TEXT}>Our Adhaar Card</span>
 
               <ChevronDown
                 size={17}
@@ -1112,7 +1130,7 @@ const Navbar = () => {
                     key={item.path}
                     to={item.path}
                     onClick={closeMenu}
-                    className="block rounded-lg px-3 py-3 text-[14px] font-bold text-[#555] transition-colors hover:bg-[#f5f5f5] hover:text-[#35a99b]"
+                    className={MOBILE_SUB_LINK}
                   >
                     {item.name}
                   </Link>
@@ -1124,21 +1142,13 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleServices}
-              className="group relative flex w-full items-center justify-between overflow-hidden border-b border-gray-100 py-4 text-left text-sm font-semibold text-[#171717] transition-all duration-300 hover:text-[#35a99b]"
+              className={`${MOBILE_LINK} flex w-full items-center justify-between text-left`}
             >
-              <span className="pointer-events-none absolute left-[-40px] top-1/2 h-8 w-20 -translate-y-1/2 rounded-full bg-[#35a99b]/30 opacity-0 blur-xl transition-all duration-500 group-hover:left-[15%] group-hover:opacity-100" />
-
-              <span className="pointer-events-none absolute bottom-0 left-0 h-[1px] w-0 bg-[#35a99b] shadow-[0_0_10px_#35a99b] transition-all duration-500 group-hover:w-full" />
-
-              <span className="relative z-10 transition-transform duration-300 group-hover:translate-x-1">
-                Menu Card
-              </span>
+              <span className={MOBILE_TEXT}>Menu Card</span>
 
               <ChevronDown
                 size={17}
-                className={`relative z-10 transition-all duration-300 ${isServicesOpen
-                    ? "rotate-180 text-[#35a99b]"
-                    : "group-hover:rotate-180 group-hover:text-[#35a99b]"
+                className={`transition-all duration-300 ${isServicesOpen ? "rotate-180 text-[#35a99b]" : ""
                   }`}
               />
             </button>
@@ -1157,7 +1167,7 @@ const Navbar = () => {
                     key={service.path}
                     to={service.path}
                     onClick={closeMenu}
-                    className="block rounded-lg px-3 py-3 text-[14px] font-bold text-[#555] transition-colors hover:bg-[#f5f5f5] hover:text-[#35a99b]"
+                    className={MOBILE_SUB_LINK}
                   >
                     {service.name}
                   </Link>
@@ -1169,9 +1179,9 @@ const Navbar = () => {
             <button
               type="button"
               onClick={toggleTeam}
-              className="flex w-full items-center justify-between border-b border-gray-100 py-4 text-left text-sm font-semibold text-[#171717] transition-colors hover:text-[#35a99b]"
+              className={`${MOBILE_LINK} flex w-full items-center justify-between text-left`}
             >
-              <span>Kitne Aadmi hai</span>
+              <span className={MOBILE_TEXT}>Kitne Aadmi hai</span>
 
               <ChevronDown
                 size={17}
@@ -1190,7 +1200,7 @@ const Navbar = () => {
                     key={item.path}
                     to={item.path}
                     onClick={closeMenu}
-                    className="block rounded-lg px-3 py-3 text-[14px] font-bold text-[#555] transition-colors hover:bg-[#f5f5f5] hover:text-[#35a99b]"
+                    className={MOBILE_SUB_LINK}
                   >
                     {item.name}
                   </Link>
@@ -1202,7 +1212,7 @@ const Navbar = () => {
             <Link
               to="/contact"
               onClick={closeMenu}
-              className="border-b border-gray-100 py-4 text-sm font-semibold text-[#171717] transition-colors hover:text-[#35a99b]"
+              className={MOBILE_LINK}
             >
               Hello Friends
             </Link>
@@ -1211,7 +1221,7 @@ const Navbar = () => {
             <Link
               to="/hiring"
               onClick={closeMenu}
-              className="whitespace-nowrap text-[14px] py-4 font-semibold text-[#171717] transition-all duration-300 hover:-translate-y-[2px] hover:text-[#35a99b]"
+              className={MOBILE_LINK}
             >
               Looking For Sherpa (Hiring)
             </Link>
@@ -1220,7 +1230,7 @@ const Navbar = () => {
             <Link
               to="/contact"
               onClick={closeMenu}
-              className="mt-5 flex h-[45px] w-full items-center justify-center gap-2 rounded-full bg-[#090d0e] text-sm font-medium text-white transition-all duration-300 hover:scale-[1.02]"
+              className="mt-5 flex h-[45px] w-full items-center justify-center gap-2 rounded-full bg-[#090d0e] text-sm font-semibold text-white transition-all duration-300 hover:scale-[1.02]"
             >
               Let's Talk
 
