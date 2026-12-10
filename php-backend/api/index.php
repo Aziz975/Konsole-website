@@ -50,6 +50,7 @@ try {
 
     // public blogs
     if (($path === '/blogs' || $path === '/blogs/public') && $method === 'GET') blogs_list_published();
+    if (preg_match('#^/blogs/([^/]+)/view$#', $path, $m) && $method === 'POST') blogs_record_view($m[1]);
     if (preg_match('#^/blogs/([^/]+)$#', $path, $m) && $method === 'GET') blogs_get_by_slug($m[1]);
 
     // admin blogs (every route needs a signed-in admin)

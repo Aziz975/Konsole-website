@@ -91,6 +91,7 @@ npm run build
 | GET | `/api/auth/me`, `/api/auth/profile` | admin |
 | POST | `/api/auth/change-password` | email + current password, or signed-in admin |
 | GET | `/api/blogs?page=&limit=&search=&category=`, `/api/blogs/:slug` | public (published only) |
+| POST | `/api/blogs/:slug/view` (counts a read for "Trending now"; the site sends it once per visitor session, capped at 300 an hour per IP) | public |
 | GET / POST | `/api/admin/blogs` | admin |
 | POST | `/api/admin/blogs/upload` (field `image`) | admin |
 | GET | `/api/admin/blogs/categories` (categories in use, for the editor's dropdown) | admin |

@@ -1,5 +1,5 @@
 // Turns blog rows from the API (or the admin form) into the shape the article views use.
-import { API_ORIGIN } from "./apiConfig";
+import { API_BASE_URL, API_ORIGIN } from "./apiConfig";
 
 // "#Branding, marketing  #PR" or ["branding", "#pr"] -> ["Branding", "marketing", "PR"]
 export const parseHashtags = (value) => {
@@ -168,5 +168,91 @@ export const normalizeArticle = (row, fallback = {}) => {
     description: getArticleDescription(row) || fallback.description || "",
     content: getArticleContent(row) || fallback.content || "",
     hashtags: row?.hashtags != null ? parseHashtags(row.hashtags) : fallback.hashtags || [],
+    views: Number(row?.views ?? fallback.views ?? 0) || 0,
+    readingMinutes:
+      Number(row?.reading_minutes) ||
+      (typeof row?.content === "string" && row.content
+        ? Math.max(1, Math.ceil(row.content.length / 1100))
+        : fallback.readingMinutes || null),
   };
+};
+
+/* =========================================================
+   PUBLISHED ARTICLES, SHARED BY THE BLOG PAGE SECTIONS
+========================================================= */
+
+let listRequest = null;
+let listLoadedAt = 0;
+
+// One request for the whole blog page: the hero and the journal both call this.
+// Results are reused for a minute; a failed request is retried next time.
+export const loadPublishedArticles = () => {
+  if (listRequest && Date.now() - listLoadedAt < 60 * 1000) return listRequest;
+  listLoadedAt = Date.now();
+  listRequest = fetch(`${API_BASE_URL}/blogs?limit=50`, {
+    headers: { Accept: "application/json" },
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error(`Unable to load articles (HTTP ${response.status}).`);
+      }
+      const payload = await response.json();
+      const articles = getArticleRows(payload).map((row) => normalizeArticle(row));
+      return { articles, total: Number(payload?.pagination?.total) || articles.length };
+    })
+    .catch((error) => {
+      listRequest = null;
+      throw error;
+    });
+  return listRequest;
+};
+
+const publishedTime = (article) => {
+  const t = Date.parse(article.publishedAt || "");
+  return Number.isNaN(t) ? 0 : t;
+};
+
+// Most-read posts, with newer posts favoured (reads per day, softened).
+// Before anyone has read anything, this is simply the newest posts.
+export const getTrendingArticles = (articles, count = 3) => {
+  const now = Date.now();
+  const score = (a) => {
+    const ageDays = Math.max(0, (now - publishedTime(a)) / 86400000);
+    return (a.views || 0) / Math.pow(ageDays + 2, 1.2);
+  };
+  return [...articles]
+    .sort((a, b) => score(b) - score(a) || publishedTime(b) - publishedTime(a))
+    .slice(0, count);
+};
+
+// Categories with their post counts, most used first.
+export const getTopics = (articles) => {
+  const counts = new Map();
+  for (const a of articles) {
+    const name = String(a.category || "").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    const entry = counts.get(key) || { name, count: 0 };
+    entry.count += 1;
+    counts.set(key, entry);
+  }
+  return [...counts.values()].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+  );
+};
+
+// Counts one read per article per browser session (feeds "Trending now").
+export const recordArticleView = (slug) => {
+  if (!slug) return;
+  const key = `konsole:viewed:${slug}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // Private mode without storage: still count it.
+  }
+  fetch(`${API_BASE_URL}/blogs/${encodeURIComponent(slug)}/view`, {
+    method: "POST",
+    keepalive: true,
+  }).catch(() => {});
 };

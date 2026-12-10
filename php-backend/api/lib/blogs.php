@@ -2,7 +2,9 @@
 declare(strict_types=1);
 
 // The public list leaves out the (large) content column.
-const PUBLIC_LIST_COLUMNS = 'id, title, slug, description, image, hashtags, category, author, publication_date, published_at, status, created_at, updated_at';
+// reading_minutes: about 1,100 characters (≈200 words) per minute.
+const PUBLIC_LIST_COLUMNS = 'id, title, slug, description, image, hashtags, views, category, author, publication_date, published_at, status, created_at, updated_at,
+    GREATEST(1, CEIL(CHAR_LENGTH(content) / 1100)) AS reading_minutes';
 const IMAGE_KEYS = ['image', 'cover_image', 'image_url', 'imageUrl'];
 const BLOG_STATUSES = ['draft', 'published', 'scheduled'];
 const MAX_HASHTAGS = 30;
@@ -259,7 +261,8 @@ function blogs_list_published(): void
 
     $total = (int) q("SELECT COUNT(*) FROM blogs $clause", $params)->fetchColumn();
     $rows = q(
-        'SELECT ' . PUBLIC_LIST_COLUMNS . " FROM blogs $clause ORDER BY created_at DESC, id DESC LIMIT $limit OFFSET $offset",
+        // Newest first by when it went live, so a scheduled post counts as new when it is published.
+        'SELECT ' . PUBLIC_LIST_COLUMNS . " FROM blogs $clause ORDER BY COALESCE(published_at, created_at) DESC, id DESC LIMIT $limit OFFSET $offset",
         $params
     )->fetchAll();
 
@@ -272,6 +275,16 @@ function blogs_get_by_slug(string $slug): void
     $row = q("SELECT * FROM blogs WHERE slug = ? AND status = 'published' LIMIT 1", [$slug])->fetch();
     if (!$row) throw new HttpError(404, 'Blog post not found.');
     send_json(['data' => format_row($row)]);
+}
+
+// POST /api/blogs/:slug/view  (the site calls this once per visitor session when a post is opened)
+function blogs_record_view(string $slug): void
+{
+    rate_limit_check('view', 300, 'Too many requests.');
+    q("UPDATE blogs SET views = views + 1, updated_at = updated_at WHERE slug = ? AND status = 'published'", [$slug]);
+    rate_limit_fail('view', 3600); // counts every view from this IP for the hourly cap
+    http_response_code(204);
+    exit;
 }
 
 // ---------------------------------------------------------------- admin

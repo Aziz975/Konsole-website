@@ -8,11 +8,14 @@ import {
   ListOrdered,
   Link2,
   Hash,
+  Eye,
+  Pencil,
   ChevronDown,
   X,
   FolderPlus,
 } from "lucide-react";
 import { parseHashtags } from "../../lib/blogArticle";
+import { ArticleContent } from "../Blog/ArticleModal";
 import { toggleWrap, toggleLines, insertLink } from "../../lib/markdownEdit";
 
 const fieldClass =
@@ -22,16 +25,17 @@ const fieldClass =
    CONTENT EDITOR (toolbar + textarea)
 ========================================================= */
 
-function ToolButton({ label, shortcut, onClick, children, active = false }) {
+function ToolButton({ label, shortcut, onClick, children, active = false, disabled = false }) {
   return (
     <button
       type="button"
       title={shortcut ? `${label} (${shortcut})` : label}
       aria-label={label}
+      disabled={disabled}
       // Keep the textarea selection while clicking.
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg px-2 text-sm font-semibold transition ${
+      className={`flex h-9 min-w-9 items-center justify-center gap-1 rounded-lg px-2 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-30 ${
         active
           ? "bg-[#ffd21c]/15 text-[#ffd21c]"
           : "text-[#b8c2c3] hover:bg-white/5 hover:text-white"
@@ -46,6 +50,13 @@ export function ContentEditor({ value, onChange, required = false }) {
   const ref = useRef(null);
   const menuRef = useRef(null);
   const [headingMenu, setHeadingMenu] = useState(false);
+  // Preview shows the content formatted exactly as on the public blog.
+  const [previewing, setPreviewing] = useState(false);
+
+  const showWrite = () => {
+    setPreviewing(false);
+    requestAnimationFrame(() => ref.current?.focus());
+  };
 
   useEffect(() => {
     if (!headingMenu) return;
@@ -88,31 +99,31 @@ export function ContentEditor({ value, onChange, required = false }) {
         aria-label="Text formatting"
         className="flex flex-wrap items-center gap-1 border-b border-white/10 px-2 py-1.5"
       >
-        <ToolButton label="Bold" shortcut="Ctrl+B" onClick={bold}>
+        <ToolButton disabled={previewing} label="Bold" shortcut="Ctrl+B" onClick={bold}>
           <Bold size={16} />
         </ToolButton>
-        <ToolButton label="Italic" shortcut="Ctrl+I" onClick={italic}>
+        <ToolButton disabled={previewing} label="Italic" shortcut="Ctrl+I" onClick={italic}>
           <Italic size={16} />
         </ToolButton>
 
         <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
 
-        <ToolButton label="Heading 2" onClick={() => lines("h2")}>
+        <ToolButton disabled={previewing} label="Heading 2" onClick={() => lines("h2")}>
           <Heading2 size={17} />
         </ToolButton>
-        <ToolButton label="Heading 3" onClick={() => lines("h3")}>
+        <ToolButton disabled={previewing} label="Heading 3" onClick={() => lines("h3")}>
           <Heading3 size={17} />
         </ToolButton>
 
         <span className="mx-1 h-5 w-px bg-white/10" aria-hidden="true" />
 
-        <ToolButton label="Bullet list" onClick={() => lines("ul")}>
+        <ToolButton disabled={previewing} label="Bullet list" onClick={() => lines("ul")}>
           <List size={17} />
         </ToolButton>
-        <ToolButton label="Numbered list" onClick={() => lines("ol")}>
+        <ToolButton disabled={previewing} label="Numbered list" onClick={() => lines("ol")}>
           <ListOrdered size={17} />
         </ToolButton>
-        <ToolButton label="Insert link" shortcut="Ctrl+K" onClick={link}>
+        <ToolButton disabled={previewing} label="Insert link" shortcut="Ctrl+K" onClick={link}>
           <Link2 size={17} />
         </ToolButton>
 
@@ -120,7 +131,7 @@ export function ContentEditor({ value, onChange, required = false }) {
 
         {/* "#": all heading / text styles in one menu */}
         <div className="relative" ref={menuRef}>
-          <ToolButton
+          <ToolButton disabled={previewing}
             label="Heading styles"
             active={headingMenu}
             onClick={() => setHeadingMenu((open) => !open)}
@@ -157,18 +168,66 @@ export function ContentEditor({ value, onChange, required = false }) {
             </div>
           )}
         </div>
+
+        {/* Write / Preview switch */}
+        <div
+          role="tablist"
+          aria-label="Content view"
+          className="ml-auto flex rounded-lg border border-white/10 p-0.5"
+        >
+          {[
+            [false, "Write", Pencil],
+            [true, "Preview", Eye],
+          ].map(([isPreview, label, Icon]) => (
+            <button
+              key={label}
+              type="button"
+              role="tab"
+              aria-selected={previewing === isPreview}
+              onClick={isPreview ? () => setPreviewing(true) : showWrite}
+              className={`flex h-8 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition ${
+                previewing === isPreview
+                  ? "bg-[#ffd21c] text-[#111516]"
+                  : "text-[#b8c2c3] hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <Icon size={14} />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {/* The textarea stays mounted (keeps size and cursor); hidden while previewing. */}
       <textarea
         ref={ref}
         rows={14}
-        required={required}
+        required={required && !previewing}
+        aria-hidden={previewing}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}
         placeholder="Start writing your blog... Leave a blank line between paragraphs."
-        className="block w-full resize-y rounded-b-xl bg-transparent px-4 py-3.5 font-mono text-sm leading-7 text-[#e8eeee] outline-none placeholder:font-sans placeholder:text-[#697476]"
+        className={`${previewing ? "hidden" : "block"} w-full resize-y rounded-b-xl bg-transparent px-4 py-3.5 font-mono text-sm leading-7 text-[#e8eeee] outline-none placeholder:font-sans placeholder:text-[#697476]`}
       />
+
+      {previewing && (
+        <div
+          role="tabpanel"
+          aria-label="Content preview"
+          onDoubleClick={showWrite}
+          title="Double-click to keep writing"
+          className="max-h-[640px] min-h-[420px] overflow-y-auto rounded-b-xl bg-[#12181a] px-5 pb-6"
+        >
+          {value.trim() ? (
+            <ArticleContent content={value} />
+          ) : (
+            <p className="pt-6 text-sm text-[#748184]">
+              Nothing to preview yet. Switch to Write and add some content.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

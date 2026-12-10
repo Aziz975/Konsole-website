@@ -33,6 +33,7 @@ function install_schema(): array
       content LONGTEXT NOT NULL,
       image VARCHAR(500) NULL,
       hashtags VARCHAR(500) NULL,
+      views INT UNSIGNED NOT NULL DEFAULT 0,
       status ENUM('draft','published','scheduled') NOT NULL DEFAULT 'draft',
       published_at DATETIME NULL,
       scheduled_at DATETIME NULL,
@@ -105,6 +106,8 @@ function upgrade_blogs_table(PDO $pdo): array
         // Hashtags and scheduled publishing
         'hashtags' => 'ALTER TABLE blogs ADD COLUMN hashtags VARCHAR(500) NULL AFTER image',
         'scheduled_at' => 'ALTER TABLE blogs ADD COLUMN scheduled_at DATETIME NULL AFTER published_at',
+        // Read counts for "Trending now"
+        'views' => 'ALTER TABLE blogs ADD COLUMN views INT UNSIGNED NOT NULL DEFAULT 0 AFTER hashtags',
     ];
     foreach ($add as $col => $sql) {
         if (!in_array($col, $have, true)) {

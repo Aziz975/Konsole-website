@@ -1,9 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams, useLocation } from "react-router-dom";
+import { useNavigate, useParams, useLocation, useSearchParams } from "react-router-dom";
 import { Search, ArrowUpRight } from "lucide-react";
 import { applySeo, SITE_URL, SITE_NAME } from "../../seo/seo";
 import { API_BASE_URL } from "../../lib/apiConfig";
-import { getArticleRows, normalizeArticle } from "../../lib/blogArticle";
+import {
+  getArticleRows,
+  normalizeArticle,
+  loadPublishedArticles,
+  recordArticleView,
+} from "../../lib/blogArticle";
 import ArticleModal from "./ArticleModal";
 
 
@@ -307,7 +312,6 @@ const CircularJournal = () => {
 
   const [articles, setArticles] = useState([]);
   const [featuredId, setFeaturedId] = useState(null);
-  const [activeCategory, setActiveCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArticle, setSelectedArticle] = useState(null);
   const [articleLoading, setArticleLoading] = useState(false);
@@ -320,6 +324,21 @@ const CircularJournal = () => {
   const { slug: routeSlug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // The selected topic lives in the URL (/blogs?topic=Branding), so the hero's
+  // topic links can filter this list and a filtered view can be shared.
+  const activeCategory = searchParams.get("topic") || "All";
+  const setActiveCategory = (category) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (!category || category === "All") next.delete("topic");
+        else next.set("topic", category);
+        return next;
+      },
+      { replace: true, preventScrollReset: true }
+    );
 
   // Category filters come from the published posts.
   const categories = [
@@ -332,51 +351,30 @@ const CircularJournal = () => {
   /* Fetch the articles list */
 
   useEffect(() => {
-    const controller = new AbortController();
+    let active = true;
 
-    const fetchArticles = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        // The API returns 9 posts by default; 50 is its maximum per request.
-        const response = await fetch(`${API_BASE_URL}/blogs?limit=50`, {
-          method: "GET",
-          headers: { Accept: "application/json" },
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(
-            `Unable to load articles (HTTP ${response.status}).`
-          );
-        }
-
-        const payload = await response.json();
-        const rows = getArticleRows(payload);
-
-        const normalizedArticles = rows.map((row) =>
-          normalizeArticle(row)
-        );
-
+    // Shared with the blog hero, so the page makes one request.
+    loadPublishedArticles()
+      .then(({ articles: normalizedArticles }) => {
+        if (!active) return;
         setArticles(normalizedArticles);
         setFeaturedId(normalizedArticles[0]?.id ?? null);
-      } catch (fetchError) {
-        if (fetchError.name !== "AbortError") {
-          console.error("Error fetching journal articles:", fetchError);
-          setError(
-            fetchError.message ||
-              "Something went wrong while loading articles."
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false);
-      }
+      })
+      .catch((fetchError) => {
+        if (!active) return;
+        console.error("Error fetching journal articles:", fetchError);
+        setError(
+          fetchError.message ||
+            "Something went wrong while loading articles."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
     };
-
-    fetchArticles();
-
-    return () => controller.abort();
   }, []);
 
   /* Cancel an unfinished detail request when the modal closes */
@@ -436,7 +434,10 @@ const CircularJournal = () => {
   const handleReadArticle = (article) => {
     if (!article) return;
     if (article.slug) {
-      navigate(`/blogs/${encodeURIComponent(article.slug)}`, { state: { article } });
+      navigate(
+        { pathname: `/blogs/${encodeURIComponent(article.slug)}`, search: location.search },
+        { state: { article } }
+      );
     } else {
       loadArticle(article);
     }
@@ -462,6 +463,7 @@ const CircularJournal = () => {
 
       if (!controller.signal.aborted) {
         setSelectedArticle(completeArticle);
+        if (completeArticle.content) recordArticleView(completeArticle.slug);
 
         if (
           !completeArticle.content &&
@@ -491,7 +493,7 @@ const CircularJournal = () => {
 
   const closeArticleModal = () => {
     if (routeSlug) {
-      navigate("/blogs");
+      navigate({ pathname: "/blogs", search: location.search });
       return; // the URL effect finishes closing
     }
     articleRequestRef.current?.abort();
@@ -567,7 +569,7 @@ const CircularJournal = () => {
   };
 
   return (
-    <main className="min-h-screen w-full overflow-hidden bg-[#0b0f10] px-4 py-6 text-white sm:px-6 sm:py-8 md:px-8 lg:px-10 xl:px-[52px]">
+    <main id="journal" className="scroll-mt-4 min-h-screen w-full overflow-hidden bg-[#0b0f10] px-4 py-6 text-white sm:px-6 sm:py-8 md:px-8 lg:px-10 xl:px-[52px]">
       <div className="mx-auto w-full max-w-[1600px]">
         {/* Header */}
 
