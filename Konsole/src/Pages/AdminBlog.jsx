@@ -16,9 +16,10 @@ import {
   CalendarClock,
   CalendarDays,
   X,
+  House,
 } from "lucide-react";
 
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { authApi, blogApi } from "../lib/api";
 import { API_ORIGIN } from "../lib/apiConfig";
 import { normalizeArticle, parseHashtags } from "../lib/blogArticle";
@@ -509,6 +510,15 @@ export default function AdminBlog() {
           </div>
 
           <div className="flex flex-wrap gap-3">
+            {/* Back to the public website (stays signed in) */}
+            <Link
+              to="/"
+              className="flex items-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold text-[#e8eeee] transition hover:border-[#ffd21c]/40 hover:bg-[#ffd21c]/10 hover:text-[#ffd21c]"
+            >
+              <House size={17} />
+              Home
+            </Link>
+
             <button
               type="button"
               onClick={handleLogout}

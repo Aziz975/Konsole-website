@@ -19,15 +19,3 @@ const BlogPage = () => {
 
 export default BlogPage
 
-
-// const BlogPage =()=>{
-//   return(
-//     <>
-//     <CirculogyHero></CirculogyHero>
-//     <CircularJournal></CircularJournal>
-//     <JournalSection></JournalSection>
-//     </>
-//   )
-// }
-
-// export default BlogPage;
