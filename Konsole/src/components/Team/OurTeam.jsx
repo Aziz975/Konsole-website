@@ -1101,7 +1101,7 @@ const PARTICLES = [
 const OurTeam = () => {
   // Large photo shown on the left.
   const [mainPhoto, setMainPhoto] = useState({
-    src: "/images/team1.jpeg",
+    src: "/images/team8.jpg",
     alt: "Founding Leadership",
   });
 
@@ -1114,6 +1114,10 @@ const OurTeam = () => {
     { src: "/images/team5.jpeg", alt: "Team member 4" },
     { src: "/images/team6.jpeg", alt: "Team member 5" },
     { src: "/images/team7.jpeg", alt: "Team member 6" },
+    { src: "/images/team9.jpg", alt: "Team member 8" },
+    { src: "/images/team10.jpg", alt: "Team member 7" },
+    { src: "/images/team11.jpg", alt: "Team member 7" },
+    { src: "/images/team12.jpg", alt: "Team member 7" },
     // add more images here
   ]);
 
@@ -1125,6 +1129,16 @@ const OurTeam = () => {
     setThumbs((prev) => prev.map((t, i) => (i === index ? mainPhoto : t)));
     setMainPhoto(clicked);
   };
+
+  // Each photo's width / height, measured when it loads. Image boxes take the
+  // photo's own shape, so the whole photo shows and fills its box with no gaps.
+  const [ratios, setRatios] = useState({});
+  const rememberRatio = (src) => (e) => {
+    const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+    if (w && h) setRatios((prev) => (prev[src] ? prev : { ...prev, [src]: w / h }));
+  };
+  const heroRatio = ratios["/images/aboutimage.jpeg"] || 3 / 2;
+  const mainRatio = ratios[mainPhoto.src] || 16 / 9;
 
   const heroRef = useRef(null);
 
@@ -1347,19 +1361,22 @@ const OurTeam = () => {
               animate={{ opacity: 1, x: 0, scale: 1 }}
               transition={{ duration: 1, delay: BASE_DELAY, ease: EASE }}
               whileHover={{ y: -4 }}
-              className="group relative h-[260px] w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#151A1D] sm:h-[340px] md:h-[400px] lg:h-[420px]"
+              // The box has the photo's own proportions: nothing cropped, no empty space.
+              style={{ aspectRatio: heroRatio }}
+              className="group relative w-full overflow-hidden rounded-[20px] border border-white/10 bg-[#151A1D]"
             >
               <motion.img
                 src="/images/aboutimage.jpeg"
                 alt="Our Team Hero"
-                initial={{ scale: 1.12 }}
-                animate={{ scale: 1 }}
+                onLoad={rememberRatio("/images/aboutimage.jpeg")}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
                 transition={{
-                  duration: 1.5,
+                  duration: 1.2,
                   delay: BASE_DELAY + 0.05,
                   ease: EASE,
                 }}
-                className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                className="absolute inset-0 h-full w-full object-cover"
               />
 
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080B0D]/45 via-transparent to-transparent" />
@@ -1487,28 +1504,38 @@ const OurTeam = () => {
             viewport={{ once: true, amount: 0.15 }}
             className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12 lg:gap-5"
           >
-            {/* LARGE PHOTO ON THE LEFT */}
+            {/* LARGE PHOTO ON THE LEFT
+                The frame takes the photo's own shape, so it is never cropped and
+                has no empty bars. Tall photos are capped at 75% of the screen height
+                (the frame gets narrower instead). */}
 
-            <motion.div
-              key={mainPhoto.src}
-              initial={{ opacity: 0.7, scale: 0.985 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.4, ease: EASE }}
-              className="group relative min-h-[340px] overflow-hidden rounded-[20px] border border-[#D6D4CE] bg-[#EAE8E2] sm:min-h-[400px] lg:col-span-7 lg:min-h-[440px]"
-            >
-              <motion.img
-                src={mainPhoto.src}
-                alt={mainPhoto.alt}
-                initial={{ scale: 1.04 }}
-                animate={{ scale: 1 }}
-                transition={{ duration: 0.6, ease: EASE }}
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-              />
+            <div className="flex items-start justify-center lg:col-span-7">
+              <motion.div
+                key={mainPhoto.src}
+                initial={{ opacity: 0.7, scale: 0.985 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.4, ease: EASE }}
+                style={{
+                  aspectRatio: mainRatio,
+                  width: `min(100%, calc(75vh * ${mainRatio}))`,
+                }}
+                className="group relative overflow-hidden rounded-[20px] border border-[#D6D4CE] bg-[#EAE8E2]"
+              >
+                <motion.img
+                  src={mainPhoto.src}
+                  alt={mainPhoto.alt}
+                  onLoad={rememberRatio(mainPhoto.src)}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.5, ease: EASE }}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
 
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080B0D]/25 via-transparent to-transparent" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080B0D]/25 via-transparent to-transparent" />
 
-              <div className="pointer-events-none absolute inset-0 rounded-[20px] border border-[#3980FF]/20" />
-            </motion.div>
+                <div className="pointer-events-none absolute inset-0 rounded-[20px] border border-[#3980FF]/20" />
+              </motion.div>
+            </div>
 
             {/* FOUR CLICKABLE THUMBNAILS ON THE RIGHT */}
 
@@ -1518,7 +1545,13 @@ const OurTeam = () => {
             >
               {/* Scroll area: same height as the large photo on desktop,
                   fixed max height on mobile. Add more images in `thumbs`. */}
-              <div className="grid max-h-[420px] grid-cols-2 gap-4 overflow-y-auto pr-2 [scrollbar-color:#FF6268_transparent] [scrollbar-width:thin] lg:absolute lg:inset-0 lg:max-h-none lg:gap-5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#FF6268]/70 [&::-webkit-scrollbar-track]:bg-transparent">
+              {/* Masonry columns: every thumbnail keeps its photo's own shape
+                  (full width of its column, natural height), so nothing is
+                  cropped and there are no empty bars. */}
+              {/* Outer box scrolls; the columns sit in an inner box (columns inside
+                  a height-limited box would overflow sideways instead of scrolling). */}
+              <div className="lg:absolute lg:inset-0 lg:overflow-y-auto lg:pr-2 [scrollbar-color:#FF6268_transparent] [scrollbar-width:thin] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#FF6268]/70 [&::-webkit-scrollbar-track]:bg-transparent">
+              <div className="columns-2 gap-4 lg:gap-5">
                 {thumbs.map((thumb, index) => (
                   <motion.button
                     key={index}
@@ -1527,22 +1560,23 @@ const OurTeam = () => {
                     aria-label={`Show ${thumb.alt} as the main photo`}
                     whileHover={{ y: -3 }}
                     whileTap={{ scale: 0.98 }}
-                    className="group relative min-h-[180px] overflow-hidden rounded-[18px] border-2 border-transparent bg-[#EAE8E2] text-left transition-all duration-300 hover:border-[#FF6268] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3980FF] focus-visible:ring-offset-2 sm:min-h-[190px] lg:min-h-[210px]"
+                    className="group relative mb-4 block w-full break-inside-avoid overflow-hidden rounded-[18px] border-2 border-transparent bg-[#EAE8E2] text-left transition-all duration-300 hover:border-[#FF6268] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3980FF] focus-visible:ring-offset-2 lg:mb-5"
                   >
                     <motion.img
                       key={thumb.src}
                       src={thumb.src}
                       alt={thumb.alt}
                       loading="lazy"
-                      initial={{ opacity: 0, scale: 1.08 }}
-                      animate={{ opacity: 1, scale: 1 }}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
                       transition={{ duration: 0.5, ease: EASE }}
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.05]"
+                      className="block h-auto w-full"
                     />
 
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080B0D]/20 to-transparent" />
                   </motion.button>
                 ))}
+              </div>
               </div>
             </motion.div>
           </motion.div>
